@@ -1,0 +1,109 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/theme_extension.dart';
+import 'package:elite_academy/core/theme/styles_manager.dart';
+import 'package:elite_academy/core/utils/app_sizes.dart';
+
+/// Price like `99.00 د.أ` with smaller decimals.
+class CoursePriceRow extends StatelessWidget {
+  const CoursePriceRow({super.key, required this.price});
+
+  final String price;
+
+  static const Color _gold = Color(0xFFA68A64);
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = price.split('.');
+    final whole = parts.isNotEmpty ? parts.first : price;
+    final decimal = parts.length > 1 ? '.${parts[1]}' : '.00';
+
+    return Text.rich(
+      TextSpan(
+        style: StylesManager.languageLabel(_gold),
+        children: [
+          TextSpan(
+            text: whole,
+            style: TextStyle(
+              fontSize: AppSizes.sp22,
+              fontWeight: FontWeight.w800,
+              color: _gold,
+            ),
+          ),
+          TextSpan(
+            text: decimal,
+            style: TextStyle(
+              fontSize: AppSizes.sp12,
+              fontWeight: FontWeight.w600,
+              color: _gold,
+            ),
+          ),
+          TextSpan(
+            text: ' ${context.tr('course_details_currency_jod')}',
+            style: TextStyle(
+              fontSize: AppSizes.sp14,
+              fontWeight: FontWeight.w700,
+              color: _gold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class InstructorCard extends StatelessWidget {
+  const InstructorCard({
+    super.key,
+    required this.nameKey,
+    required this.titleKey,
+    required this.avatarAsset,
+  });
+
+  final String nameKey;
+  final String titleKey;
+  final String avatarAsset;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final isDark = context.isDarkMode;
+
+    return Container(
+      padding: EdgeInsets.all(AppSizes.p12),
+      decoration: BoxDecoration(
+        color: isDark ? colors.surface : const Color(0xFFF5F5F5),
+        borderRadius: BorderRadius.circular(AppSizes.r16),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: AppSizes.w(22),
+            backgroundImage: AssetImage(avatarAsset),
+          ),
+          SizedBox(width: AppSizes.p12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.tr(nameKey),
+                  style: StylesManager.languageLabel(colors.onSurface).copyWith(
+                    fontSize: AppSizes.sp14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: AppSizes.h4),
+                Text(
+                  context.tr(titleKey),
+                  style: StylesManager.subtitleRegular(colors.subtitle)
+                      .copyWith(fontSize: AppSizes.sp12),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

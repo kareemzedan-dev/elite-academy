@@ -1,0 +1,301 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:elite_academy/core/extensions/theme_extension.dart';
+import 'package:elite_academy/core/theme/colors_manager.dart';
+import 'package:elite_academy/core/theme/styles_manager.dart';
+import 'package:elite_academy/core/utils/app_sizes.dart';
+import 'package:elite_academy/core/utils/assets_manager.dart';
+import 'package:elite_academy/core/widgets/app_asset_icon.dart';
+import 'package:elite_academy/core/widgets/app_upload_zone.dart';
+import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
+import 'package:elite_academy/core/widgets/primary_button.dart';
+import 'package:elite_academy/features/checkout/domain/entities/order_summary_data.dart';
+import 'package:elite_academy/features/checkout/presentation/views/order_summary_view.dart';
+import 'package:elite_academy/features/checkout/presentation/widgets/order_confirmation_sheet.dart';
+import 'package:elite_academy/features/services/domain/entities/service_item.dart';
+import 'package:elite_academy/features/services/presentation/view_models/service_request_view_model.dart';
+import 'package:elite_academy/features/services/presentation/widgets/service_shared_widgets.dart';
+
+class ServiceRequestView extends StatelessWidget {
+  const ServiceRequestView({super.key, required this.service});
+
+  static const String routeName = '/service-request';
+
+  final ServiceItem service;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => ServiceRequestViewModel(service: service),
+      child: const _ServiceRequestBody(),
+    );
+  }
+}
+
+class _ServiceRequestBody extends StatelessWidget {
+  const _ServiceRequestBody();
+
+  Future<void> _submit(BuildContext context) async {
+    final vm = context.read<ServiceRequestViewModel>();
+    final service = vm.service;
+
+    if (service.isQuote) {
+      await OrderConfirmationSheet.show(
+        context,
+        titleKey: 'service_quote_success_title',
+        bodyKey: 'service_quote_success_body',
+        illustrationAsset: AssetsManager.orderSuccessIllustration,
+        onGoToOrders: () {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        },
+        onContinueBrowsing: () {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        },
+      );
+      return;
+    }
+
+    if (!context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OrderSummaryView(
+          data: OrderSummaryData.fromService(service),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final isDark = context.isDarkMode;
+    final vm = context.watch<ServiceRequestViewModel>();
+    final service = vm.service;
+
+    return FeatureSheetScaffold(
+      title: context.tr(service.formTitleKey),
+      backStyle: FeatureBackStyle.navy,
+      footer: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: AppSizes.p20,
+            end: AppSizes.p20,
+            bottom: AppSizes.h16,
+            top: AppSizes.h8,
+          ),
+          child: PrimaryButton(
+            label: context.tr(service.formSubmitKey),
+            showForwardIcon: true,
+            onPressed: vm.canSubmit ? () => _submit(context) : null,
+          ),
+        ),
+      ),
+      body: ListView(
+        padding: EdgeInsetsDirectional.only(
+          start: AppSizes.p20,
+          end: AppSizes.p20,
+          top: AppSizes.h16,
+          bottom: AppSizes.h16,
+        ),
+        children: [
+          ServiceSummaryCard(service: service),
+          SizedBox(height: AppSizes.h20),
+          if (service.formType == ServiceFormType.lessons) ...[
+            const ServiceFormSectionHeader(
+              labelKey: 'service_form_subject_label',
+            ),
+            SizedBox(height: AppSizes.h10),
+            _ServiceTextField(
+              hintKey: 'service_form_subject_hint',
+              onChanged: vm.setSubject,
+              prefixIconAsset: AssetsManager.bookIcon,
+            ),
+            SizedBox(height: AppSizes.h16),
+            const ServiceFormSectionHeader(
+              labelKey: 'service_form_level_label',
+            ),
+            SizedBox(height: AppSizes.h10),
+            _ServiceTextField(
+              hintKey: 'service_form_level_hint',
+              onChanged: vm.setLevel,
+              prefixIconAsset: AssetsManager.medalStarIcon,
+            ),
+            SizedBox(height: AppSizes.h16),
+            const ServiceFormSectionHeader(
+              labelKey: 'service_form_sessions_label',
+            ),
+            SizedBox(height: AppSizes.h10),
+            _SessionsDropdown(
+              value: vm.sessions,
+              onChanged: vm.setSessions,
+            ),
+          ] else ...[
+            ServiceFormSectionHeader(
+              labelKey: service.descriptionLabelKey ??
+                  'service_form_specialty_label',
+              iconAsset: service.formType == ServiceFormType.thesis
+                  ? AssetsManager.documentIcon
+                  : AssetsManager.briefcaseIcon,
+            ),
+            SizedBox(height: AppSizes.h10),
+            _ServiceTextField(
+              hintKey: service.descriptionHintKey ??
+                  'service_form_specialty_hint',
+              onChanged: vm.setDescription,
+              minLines: 4,
+              maxLines: 6,
+            ),
+            SizedBox(height: AppSizes.h16),
+            ServiceFormSectionHeader(
+              labelKey: service.uploadLabelKey ??
+                  'service_form_upload_instructions_label',
+              iconAsset: AssetsManager.assignmentUploadIcon,
+            ),
+            SizedBox(height: AppSizes.h10),
+            Container(
+              padding: EdgeInsets.all(AppSizes.p12),
+              decoration: BoxDecoration(
+                color: isDark ? colors.surface : ColorsManager.lightGray,
+                borderRadius: BorderRadius.circular(AppSizes.r16),
+              ),
+              child: AppUploadZone(
+                onTap: vm.pickDemoFile,
+                hintTitleKey: service.uploadHintTitleKey ??
+                    'service_form_upload_instructions_title',
+                hintActionKey: 'upload_receipt_hint_action',
+                formatsKey: 'upload_receipt_hint_formats',
+                preview: vm.uploadedFileName == null
+                    ? null
+                    : Text(
+                        vm.uploadedFileName!,
+                        textAlign: TextAlign.center,
+                        style: StylesManager.languageLabel(colors.onSurface)
+                            .copyWith(
+                          fontSize: AppSizes.sp14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ServiceTextField extends StatelessWidget {
+  const _ServiceTextField({
+    required this.hintKey,
+    required this.onChanged,
+    this.minLines = 1,
+    this.maxLines = 1,
+    this.prefixIconAsset,
+  });
+
+  final String hintKey;
+  final ValueChanged<String> onChanged;
+  final int minLines;
+  final int maxLines;
+  final String? prefixIconAsset;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final isDark = context.isDarkMode;
+
+    return TextField(
+      minLines: minLines,
+      maxLines: maxLines,
+      onChanged: onChanged,
+      style: StylesManager.subtitleRegular(colors.onSurface)
+          .copyWith(fontSize: AppSizes.sp13),
+      decoration: InputDecoration(
+        hintText: context.tr(hintKey),
+        hintStyle: StylesManager.subtitleRegular(colors.subtitle)
+            .copyWith(fontSize: AppSizes.sp13),
+        filled: true,
+        fillColor: isDark ? colors.surface : ColorsManager.white,
+        prefixIcon: prefixIconAsset == null
+            ? null
+            : Padding(
+                padding: EdgeInsetsDirectional.only(start: AppSizes.p12),
+                child: AppAssetIcon(
+                  prefixIconAsset!,
+                  size: AppSizes.sp20,
+                  color: colors.subtitle,
+                ),
+              ),
+        prefixIconConstraints: BoxConstraints(
+          minWidth: AppSizes.w(40),
+          minHeight: AppSizes.w(40),
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppSizes.r16),
+          borderSide: BorderSide(color: colors.tileBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppSizes.r16),
+          borderSide: BorderSide(color: colors.tileBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppSizes.r16),
+          borderSide: const BorderSide(color: ColorsManager.primary),
+        ),
+        contentPadding: EdgeInsets.all(AppSizes.p14),
+      ),
+    );
+  }
+}
+
+class _SessionsDropdown extends StatelessWidget {
+  const _SessionsDropdown({
+    required this.value,
+    required this.onChanged,
+  });
+
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final isDark = context.isDarkMode;
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: AppSizes.p14),
+      decoration: BoxDecoration(
+        color: isDark ? colors.surface : ColorsManager.lightGray,
+        borderRadius: BorderRadius.circular(AppSizes.r16),
+        border: Border.all(color: colors.tileBorder),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<int>(
+          value: value,
+          isExpanded: true,
+          icon: Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: colors.subtitle,
+          ),
+          items: ServiceRequestViewModel.sessionOptions
+              .map(
+                (n) => DropdownMenuItem(
+                  value: n,
+                  child: Text(
+                    '$n',
+                    style: StylesManager.languageLabel(colors.onSurface)
+                        .copyWith(fontSize: AppSizes.sp14),
+                  ),
+                ),
+              )
+              .toList(),
+          onChanged: (v) {
+            if (v != null) onChanged(v);
+          },
+        ),
+      ),
+    );
+  }
+}
