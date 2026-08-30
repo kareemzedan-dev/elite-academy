@@ -4,18 +4,25 @@ import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
+import 'package:elite_academy/core/widgets/user_avatar.dart';
 
 class AvatarWithEdit extends StatelessWidget {
   const AvatarWithEdit({
     super.key,
-    required this.imageAsset,
+    required this.name,
+    this.imageUrl,
+    this.localFilePath,
     this.radius,
     this.onEdit,
+    this.isLoading = false,
   });
 
-  final String imageAsset;
+  final String name;
+  final String? imageUrl;
+  final String? localFilePath;
   final double? radius;
   final VoidCallback? onEdit;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -53,16 +60,32 @@ class AvatarWithEdit extends StatelessWidget {
                 ),
               ],
             ),
-            child: ClipOval(
-              child: Image.asset(
-                imageAsset,
-                width: diameter,
-                height: diameter,
-                fit: BoxFit.cover,
-                matchTextDirection: false,
-              ),
+            child: UserAvatar(
+              name: name,
+              imageUrl: imageUrl,
+              localFilePath: localFilePath,
+              size: diameter,
             ),
           ),
+          if (isLoading)
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: ColorsManager.black.withValues(alpha: 0.28),
+                ),
+                child: const Center(
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: ColorsManager.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           if (onEdit != null)
             PositionedDirectional(
               // RTL start = right side of avatar (matches reference).
@@ -73,7 +96,7 @@ class AvatarWithEdit extends StatelessWidget {
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: onEdit,
+                  onTap: isLoading ? null : onEdit,
                   customBorder: const CircleBorder(),
                   child: Container(
                     width: editSize + AppSizes.w(4),
@@ -83,7 +106,6 @@ class AvatarWithEdit extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: ringFill,
                     ),
-                    // editIcon already includes the navy circle + pencil.
                     child: AppAssetIcon(
                       AssetsManager.editIcon,
                       size: editSize,

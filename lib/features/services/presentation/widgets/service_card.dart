@@ -1,9 +1,11 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
+import 'package:elite_academy/core/widgets/app_remote_image.dart';
 import 'package:elite_academy/features/services/domain/entities/service_item.dart';
 
 class ServicePriceTag extends StatelessWidget {
@@ -128,13 +130,11 @@ class ServiceCard extends StatelessWidget {
               children: [
                 AspectRatio(
                   aspectRatio: 1.15,
-                  child: Image.asset(
-                    service.imageAsset,
+                  child: AppRemoteImage(
+                    src: service.imageAsset,
                     width: double.infinity,
                     height: double.infinity,
                     fit: BoxFit.fitWidth,
-                    alignment: Alignment.topCenter,
-                    matchTextDirection: false,
                   ),
                 ),
                 Padding(
@@ -150,7 +150,7 @@ class ServiceCard extends StatelessWidget {
                       SizedBox(
                         height: AppSizes.h(36),
                         child: Text(
-                          context.tr(service.titleKey),
+                          context.displayText(service.titleKey),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: StylesManager.languageLabel(colors.onSurface)

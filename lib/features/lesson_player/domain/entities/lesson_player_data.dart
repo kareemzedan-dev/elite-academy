@@ -1,13 +1,17 @@
+import 'package:elite_academy/features/lesson_player/domain/entities/lesson_playback_source.dart';
+
 enum LessonPlayerTab { about, attachments, notes, qa }
 
 class LessonAttachment {
   const LessonAttachment({
     required this.nameKey,
     required this.sizeKey,
+    this.url,
   });
 
   final String nameKey;
   final String sizeKey;
+  final String? url;
 }
 
 class LessonNote {
@@ -27,19 +31,19 @@ class LessonNote {
 class LessonQuestion {
   const LessonQuestion({
     required this.id,
-    required this.userNameKey,
-    required this.timeKey,
-    required this.questionKey,
-    required this.answerKey,
-    required this.avatarAsset,
+    required this.userName,
+    required this.timeLabel,
+    required this.questionText,
+    required this.answerText,
+    this.avatarUrl,
   });
 
   final String id;
-  final String userNameKey;
-  final String timeKey;
-  final String questionKey;
-  final String answerKey;
-  final String avatarAsset;
+  final String userName;
+  final String timeLabel;
+  final String questionText;
+  final String answerText;
+  final String? avatarUrl;
 }
 
 class LessonPlayerData {
@@ -54,6 +58,8 @@ class LessonPlayerData {
     required this.attachments,
     required this.notes,
     required this.questions,
+    this.videoUrl,
+    this.playback = const LessonPlaybackSource(),
   });
 
   final int lessonNumber;
@@ -66,4 +72,40 @@ class LessonPlayerData {
   final List<LessonAttachment> attachments;
   final List<LessonNote> notes;
   final List<LessonQuestion> questions;
+
+  /// Legacy resolved URL (kept for callers that still read it).
+  final String? videoUrl;
+
+  /// Preferred playback descriptor (Bunny embed vs direct URL).
+  final LessonPlaybackSource playback;
+
+  LessonPlayerData copyWith({
+    int? lessonNumber,
+    String? durationLabelKey,
+    double? progress,
+    String? positionLabel,
+    String? durationTotalLabel,
+    String? thumbnailAsset,
+    String? aboutKey,
+    List<LessonAttachment>? attachments,
+    List<LessonNote>? notes,
+    List<LessonQuestion>? questions,
+    String? videoUrl,
+    LessonPlaybackSource? playback,
+  }) {
+    return LessonPlayerData(
+      lessonNumber: lessonNumber ?? this.lessonNumber,
+      durationLabelKey: durationLabelKey ?? this.durationLabelKey,
+      progress: progress ?? this.progress,
+      positionLabel: positionLabel ?? this.positionLabel,
+      durationTotalLabel: durationTotalLabel ?? this.durationTotalLabel,
+      thumbnailAsset: thumbnailAsset ?? this.thumbnailAsset,
+      aboutKey: aboutKey ?? this.aboutKey,
+      attachments: attachments ?? this.attachments,
+      notes: notes ?? this.notes,
+      questions: questions ?? this.questions,
+      videoUrl: videoUrl ?? this.videoUrl,
+      playback: playback ?? this.playback,
+    );
+  }
 }

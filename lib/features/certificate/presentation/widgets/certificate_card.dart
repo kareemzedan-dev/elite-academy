@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -55,7 +56,7 @@ class CertificateCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.titleKey.tr(),
+                      item.titleKey.trOrRaw(),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: StylesManager.languageLabel(colors.onSurface)
@@ -67,7 +68,8 @@ class CertificateCard extends StatelessWidget {
                     ),
                     SizedBox(height: AppSizes.h6),
                     Text(
-                      'certificates_completed_on'.tr(args: [item.dateKey.tr()]),
+                      'certificates_completed_on'
+                          .tr(args: [item.dateKey.trOrRaw()]),
                       style: StylesManager.subtitleRegular(colors.subtitle)
                           .copyWith(fontSize: AppSizes.sp12),
                     ),

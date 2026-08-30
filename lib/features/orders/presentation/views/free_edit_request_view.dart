@@ -1,16 +1,18 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
+import 'package:elite_academy/core/utils/remote_file_actions.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/features/checkout/presentation/widgets/order_confirmation_sheet.dart';
 import 'package:elite_academy/features/orders/domain/entities/order_item.dart';
-import 'package:elite_academy/features/orders/presentation/view_models/free_edit_request_view_model.dart';
+import 'package:elite_academy/features/orders/domain/usecases/create_free_edit_request_usecase.dart';
+import 'package:elite_academy/features/orders/presentation/cubits/free_edit_request_cubit.dart';
 import 'package:elite_academy/features/orders/presentation/widgets/order_details_sections.dart';
 import 'package:elite_academy/features/services/presentation/widgets/service_shared_widgets.dart';
 
@@ -21,8 +23,11 @@ class FreeEditRequestView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => FreeEditRequestViewModel(
+    return BlocProvider(
+      create: (_) => FreeEditRequestCubit(
+        createFreeEditRequestUseCase:
+            context.read<CreateFreeEditRequestUseCase>(),
+        orderId: order.id,
         freeEditsRemaining: order.freeEditsRemaining ?? 5,
       ),
       child: _FreeEditRequestBody(order: order),
@@ -36,8 +41,8 @@ class _FreeEditRequestBody extends StatelessWidget {
   final OrderItem order;
 
   Future<void> _submit(BuildContext context) async {
-    final vm = context.read<FreeEditRequestViewModel>();
-    final ok = await vm.submit();
+    final cubit = context.read<FreeEditRequestCubit>();
+    final ok = await cubit.submit();
     if (!ok || !context.mounted) return;
 
     await OrderConfirmationSheet.show(
@@ -56,7 +61,8 @@ class _FreeEditRequestBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final vm = context.watch<FreeEditRequestViewModel>();
+    final cubit = context.watch<FreeEditRequestCubit>();
+    final state = cubit.state;
     final delivery = order.deliveryAttachment ??
         order.attachment ??
         const OrderAttachment(name: 'file.docx', sizeLabel: '2.4 MB');
@@ -75,8 +81,8 @@ class _FreeEditRequestBody extends StatelessWidget {
           ),
           child: PrimaryButton(
             label: context.tr('orders_free_edit_submit'),
-            isLoading: vm.submitting,
-            onPressed: vm.canSubmit ? () => _submit(context) : null,
+            isLoading: state.submitting,
+            onPressed: state.canSubmit ? () => _submit(context) : null,
           ),
         ),
       ),
@@ -112,12 +118,34 @@ class _FreeEditRequestBody extends StatelessWidget {
                   iconAsset: AssetsManager.documentIcon,
                 ),
                 SizedBox(height: AppSizes.h12),
-                OrderFileRow(attachment: delivery),
+                OrderFileRow(
+                  attachment: delivery,
+                  onPreview: delivery.url == null || delivery.url!.isEmpty
+                      ? null
+                      : () => RemoteFileActions.preview(
+                            context,
+                            rawUrl: delivery.url,
+                            fileName: delivery.name,
+                          ),
+                  onDownload: delivery.url == null || delivery.url!.isEmpty
+                      ? null
+                      : () async {
+                          final ok =
+                              await RemoteFileActions.download(delivery.url);
+                          if (!ok && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('error_file_unavailable'.tr()),
+                              ),
+                            );
+                          }
+                        },
+                ),
                 SizedBox(height: AppSizes.h16),
                 Text(
                   context.tr(
                     'orders_free_edit_available',
-                    args: ['${vm.freeEditsRemaining}'],
+                    args: ['${state.freeEditsRemaining}'],
                   ),
                   textAlign: TextAlign.start,
                   style: StylesManager.subtitleRegular(
@@ -138,7 +166,7 @@ class _FreeEditRequestBody extends StatelessWidget {
                 TextField(
                   minLines: 5,
                   maxLines: 8,
-                  onChanged: vm.updateDescription,
+                  onChanged: cubit.updateDescription,
                   textAlign: TextAlign.start,
                   style: StylesManager.subtitleRegular(colors.onSurface)
                       .copyWith(fontSize: AppSizes.sp13, height: 1.45),

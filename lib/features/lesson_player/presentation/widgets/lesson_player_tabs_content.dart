@@ -1,12 +1,14 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
-import 'package:elite_academy/features/course_details/presentation/views/pdf_viewer_view.dart';
+import 'package:elite_academy/core/utils/remote_file_actions.dart';
+import 'package:elite_academy/core/widgets/user_avatar.dart';
 import 'package:elite_academy/features/lesson_player/domain/entities/lesson_player_data.dart';
 import 'package:elite_academy/features/lesson_player/presentation/widgets/lesson_draft_composer.dart';
 
@@ -18,11 +20,15 @@ class LessonAboutTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Text(
-      context.tr(aboutKey),
-      style: StylesManager.subtitleRegular(colors.onSurface).copyWith(
-        fontSize: AppSizes.sp13,
-        height: 1.55,
+    return SizedBox(
+      width: double.infinity,
+      child: Text(
+        context.displayText(aboutKey),
+        textAlign: TextAlign.start,
+        style: StylesManager.subtitleRegular(colors.onSurface).copyWith(
+          fontSize: AppSizes.sp13,
+          height: 1.55,
+        ),
       ),
     );
   }
@@ -37,22 +43,26 @@ class LessonAttachmentsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          context.tr('lesson_player_attachments_title'),
-          style: StylesManager.languageLabel(colors.onSurface).copyWith(
-            fontSize: AppSizes.sp15,
-            fontWeight: FontWeight.w700,
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.tr('lesson_player_attachments_title'),
+            textAlign: TextAlign.start,
+            style: StylesManager.languageLabel(colors.onSurface).copyWith(
+              fontSize: AppSizes.sp15,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-        SizedBox(height: AppSizes.h12),
-        for (var i = 0; i < attachments.length; i++) ...[
-          if (i > 0) SizedBox(height: AppSizes.h10),
-          _AttachmentCard(item: attachments[i]),
+          SizedBox(height: AppSizes.h12),
+          for (var i = 0; i < attachments.length; i++) ...[
+            if (i > 0) SizedBox(height: AppSizes.h10),
+            _AttachmentCard(item: attachments[i]),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -103,7 +113,7 @@ class _AttachmentCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  context.tr(item.nameKey),
+                  context.displayText(item.nameKey),
                   style: StylesManager.languageLabel(colors.onSurface).copyWith(
                     fontSize: AppSizes.sp13,
                     fontWeight: FontWeight.w700,
@@ -111,7 +121,7 @@ class _AttachmentCard extends StatelessWidget {
                 ),
                 SizedBox(height: AppSizes.h4),
                 Text(
-                  context.tr(item.sizeKey),
+                  context.displayText(item.sizeKey),
                   style: StylesManager.subtitleRegular(colors.subtitle)
                       .copyWith(fontSize: AppSizes.sp11),
                 ),
@@ -119,13 +129,11 @@ class _AttachmentCard extends StatelessWidget {
             ),
           ),
           InkWell(
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const PdfViewerView(),
-                ),
-              );
-            },
+            onTap: () => RemoteFileActions.preview(
+              context,
+              rawUrl: item.url,
+              fileName: item.nameKey,
+            ),
             customBorder: const CircleBorder(),
             child: Container(
               width: AppSizes.w(32),
@@ -148,19 +156,30 @@ class _AttachmentCard extends StatelessWidget {
             ),
           ),
           SizedBox(width: AppSizes.p8),
-          Container(
-            width: AppSizes.w(40),
-            height: AppSizes.w(40),
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: ColorsManager.primary,
-              shape: BoxShape.circle,
-            ),
-            child: SvgPicture.asset(
-              AssetsManager.downloadIcon,
-              width: AppSizes.sp16,
-              height: AppSizes.sp16,
-              matchTextDirection: false,
+          InkWell(
+            onTap: () async {
+              final ok = await RemoteFileActions.download(item.url);
+              if (!ok && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('error_file_unavailable'.tr())),
+                );
+              }
+            },
+            customBorder: const CircleBorder(),
+            child: Container(
+              width: AppSizes.w(40),
+              height: AppSizes.w(40),
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                color: ColorsManager.primary,
+                shape: BoxShape.circle,
+              ),
+              child: SvgPicture.asset(
+                AssetsManager.downloadIcon,
+                width: AppSizes.sp16,
+                height: AppSizes.sp16,
+                matchTextDirection: false,
+              ),
             ),
           ),
         ],
@@ -229,7 +248,7 @@ class _NoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isDark = context.isDarkMode;
-    final body = note.bodyText ?? context.tr(note.bodyKey!);
+    final body = note.bodyText ?? context.displayText(note.bodyKey!);
 
     return Container(
       width: double.infinity,
@@ -243,7 +262,7 @@ class _NoteCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            context.tr(note.timeKey),
+            note.timeKey,
             style: StylesManager.subtitleRegular(ColorsManager.otpActiveBorder)
                 .copyWith(fontSize: AppSizes.sp11),
           ),
@@ -320,6 +339,7 @@ class _QuestionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isDark = context.isDarkMode;
+    final hasAnswer = item.answerText.trim().isNotEmpty;
 
     return Container(
       width: double.infinity,
@@ -334,31 +354,35 @@ class _QuestionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: AppSizes.w(16),
-                backgroundImage: AssetImage(item.avatarAsset),
+              UserAvatar(
+                name: item.userName,
+                imageUrl: item.avatarUrl,
+                size: AppSizes.w(32),
               ),
               SizedBox(width: AppSizes.p8),
               Expanded(
                 child: Text(
-                  context.tr(item.userNameKey),
+                  item.userName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: StylesManager.languageLabel(colors.onSurface).copyWith(
                     fontSize: AppSizes.sp13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-              Text(
-                context.tr(item.timeKey),
-                style: StylesManager.subtitleRegular(
-                  ColorsManager.otpActiveBorder,
-                ).copyWith(fontSize: AppSizes.sp11),
-              ),
+              if (item.timeLabel.isNotEmpty)
+                Text(
+                  item.timeLabel,
+                  style: StylesManager.subtitleRegular(
+                    ColorsManager.otpActiveBorder,
+                  ).copyWith(fontSize: AppSizes.sp11),
+                ),
             ],
           ),
           SizedBox(height: AppSizes.h10),
           Text(
-            context.tr(item.questionKey),
+            item.questionText,
             style: StylesManager.subtitleRegular(colors.onSurface).copyWith(
               fontSize: AppSizes.sp13,
               height: 1.45,
@@ -374,8 +398,12 @@ class _QuestionCard extends StatelessWidget {
           ),
           SizedBox(height: AppSizes.h4),
           Text(
-            context.tr(item.answerKey),
-            style: StylesManager.subtitleRegular(colors.onSurface).copyWith(
+            hasAnswer
+                ? item.answerText
+                : context.tr('lesson_player_teacher_answer_pending'),
+            style: StylesManager.subtitleRegular(
+              hasAnswer ? colors.onSurface : colors.subtitle,
+            ).copyWith(
               fontSize: AppSizes.sp13,
               height: 1.45,
             ),

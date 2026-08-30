@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Microphone access is required to send voice notes in chat.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Camera access is required to capture photos for chat.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Photo library access is required to share images and videos in chat.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

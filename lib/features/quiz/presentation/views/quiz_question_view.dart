@@ -1,13 +1,15 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/error/failure_message.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/core/widgets/secondary_button.dart';
-import 'package:elite_academy/features/quiz/presentation/view_models/quiz_view_model.dart';
+import 'package:elite_academy/features/quiz/presentation/cubits/quiz_cubit.dart';
 import 'package:elite_academy/features/quiz/presentation/views/quiz_result_view.dart';
 import 'package:elite_academy/features/quiz/presentation/widgets/quiz_shared_widgets.dart';
 
@@ -19,15 +21,16 @@ class QuizQuestionView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final vm = context.watch<QuizViewModel>();
-    final question = vm.currentQuestion;
+    final cubit = context.watch<QuizCubit>();
+    final state = cubit.state;
+    final question = state.currentQuestion;
 
     return FeatureSheetScaffold(
       title: context.tr('quiz_short_title'),
       backStyle: FeatureBackStyle.navy,
       onBack: () {
-        if (vm.canGoPrevious) {
-          vm.previousQuestion();
+        if (state.canGoPrevious) {
+          cubit.previousQuestion();
         } else {
           Navigator.of(context).maybePop();
         }
@@ -43,12 +46,12 @@ class QuizQuestionView extends StatelessWidget {
           ),
           child: Row(
             children: [
-              if (vm.canGoPrevious) ...[
+              if (state.canGoPrevious) ...[
                 Expanded(
                   flex: 2,
                   child: SecondaryButton(
                     label: context.tr('quiz_previous'),
-                    onPressed: vm.previousQuestion,
+                    onPressed: cubit.previousQuestion,
                   ),
                 ),
                 SizedBox(width: AppSizes.p10),
@@ -57,23 +60,35 @@ class QuizQuestionView extends StatelessWidget {
                 flex: 3,
                 child: PrimaryButton(
                   label: context.tr(
-                    vm.isLastQuestion ? 'quiz_finish' : 'quiz_next',
+                    state.isLastQuestion ? 'quiz_finish' : 'quiz_next',
                   ),
                   showForwardIcon: true,
-                  onPressed: vm.canGoNext
-                      ? () {
-                          if (vm.isLastQuestion) {
-                            vm.completeQuiz();
+                  onPressed: state.canGoNext && !state.isSubmitting
+                      ? () async {
+                          if (state.isLastQuestion) {
+                            final ok = await cubit.completeQuiz();
+                            if (!context.mounted) return;
+                            if (!ok) {
+                              final failure = cubit.state.submitFailure;
+                              if (failure != null) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(failureMessage(failure)),
+                                  ),
+                                );
+                              }
+                              return;
+                            }
                             Navigator.of(context).pushReplacement(
                               MaterialPageRoute<void>(
-                                builder: (_) => ChangeNotifierProvider.value(
-                                  value: vm,
+                                builder: (_) => BlocProvider.value(
+                                  value: cubit,
                                   child: const QuizResultView(),
                                 ),
                               ),
                             );
                           } else {
-                            vm.nextQuestion();
+                            cubit.nextQuestion();
                           }
                         }
                       : null,
@@ -95,8 +110,8 @@ class QuizQuestionView extends StatelessWidget {
             context.tr(
               'quiz_question_of',
               args: [
-                '${vm.currentQuestionNumber}',
-                '${vm.totalQuestions}',
+                '${state.currentQuestionNumber}',
+                '${state.totalQuestions}',
               ],
             ),
             textAlign: TextAlign.center,
@@ -107,12 +122,12 @@ class QuizQuestionView extends StatelessWidget {
           ),
           SizedBox(height: AppSizes.h12),
           QuizProgressBar(
-            key: ValueKey<double>(vm.progress),
-            progress: vm.progress,
+            key: ValueKey<double>(state.progress),
+            progress: state.progress,
           ),
           SizedBox(height: AppSizes.h24),
           Text(
-            context.tr(question.questionKey),
+            context.displayText(question.questionKey),
             style: StylesManager.languageLabel(colors.onSurface).copyWith(
               fontSize: AppSizes.sp16,
               fontWeight: FontWeight.w700,
@@ -123,9 +138,9 @@ class QuizQuestionView extends StatelessWidget {
           for (var i = 0; i < question.optionKeys.length; i++) ...[
             if (i > 0) SizedBox(height: AppSizes.h10),
             QuizOptionTile(
-              label: context.tr(question.optionKeys[i]),
-              selected: vm.selectedOptionIndex == i,
-              onTap: () => vm.selectOption(i),
+              label: context.displayText(question.optionKeys[i]),
+              selected: state.selectedOptionIndex == i,
+              onTap: () => cubit.selectOption(i),
             ),
           ],
         ],

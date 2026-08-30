@@ -138,18 +138,19 @@ class _FeatureBackButton extends StatelessWidget {
 
     switch (style) {
       case FeatureBackStyle.navy:
-        bg = isDark
-            ? colors.surface
-            : colors.buttonBackground.withValues(alpha: 0.9);
-        iconColor = isDark ? colors.onSurface : ColorsManager.white;
+        bg = colors.buttonBackground.withValues(alpha: 0.9);
+        iconColor =  ColorsManager.white;
         side = BorderSide(
           color: ColorsManager.white.withValues(alpha: 0.35),
           width: AppSizes.w(1),
         );
       case FeatureBackStyle.light:
-        bg = isDark ? colors.surface : ColorsManager.white;
-        iconColor = ColorsManager.primary;
-        side = null;
+          side = BorderSide(
+          color: ColorsManager.white.withValues(alpha: 0.35),
+          width: AppSizes.w(1),
+        );
+        bg = ColorsManager.transparent;
+        iconColor = ColorsManager.white;
     }
 
     return Material(

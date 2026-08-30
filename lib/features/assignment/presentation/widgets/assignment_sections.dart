@@ -1,11 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/app_upload_zone.dart';
-import 'package:elite_academy/features/assignment/presentation/view_models/assignment_view_model.dart';
+import 'package:elite_academy/features/assignment/domain/entities/assignment_models.dart';
 import 'package:elite_academy/features/assignment/presentation/widgets/assignment_meta_card.dart';
 import 'package:elite_academy/features/assignment/presentation/widgets/assignment_submission_card.dart';
 
@@ -22,7 +23,7 @@ class AssignmentDetailsHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          context.tr(data.titleKey),
+          context.displayText(data.titleKey),
           style: StylesManager.languageLabel(colors.onSurface).copyWith(
             fontSize: AppSizes.sp18,
             fontWeight: FontWeight.w800,
@@ -31,7 +32,7 @@ class AssignmentDetailsHeader extends StatelessWidget {
         ),
         SizedBox(height: AppSizes.h10),
         Text(
-          context.tr(data.bodyKey),
+          context.displayText(data.bodyKey),
           style: StylesManager.subtitleRegular(colors.subtitle).copyWith(
             fontSize: AppSizes.sp13,
             height: 1.5,

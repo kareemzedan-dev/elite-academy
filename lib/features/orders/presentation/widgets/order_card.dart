@@ -1,11 +1,13 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
+import 'package:elite_academy/core/widgets/app_remote_image.dart';
 import 'package:elite_academy/features/orders/domain/entities/order_item.dart';
 import 'package:elite_academy/features/orders/presentation/widgets/order_chips.dart';
 
@@ -60,18 +62,19 @@ class OrderCard extends StatelessWidget {
               // RTL start = right: thumbnail on the right, title beside it.
               ClipRRect(
                 borderRadius: BorderRadius.circular(AppSizes.r12),
-                child: Image.asset(
-                  order.imageAsset,
+                child: AppRemoteImage(
+                  src: order.imageAsset,
                   width: AppSizes.w(64),
                   height: AppSizes.w(64),
                   fit: BoxFit.cover,
-                  matchTextDirection: false,
+                  titleHint: order.titleKey,
+                  fallbackSeed: order.courseId ?? order.id,
                 ),
               ),
               SizedBox(width: AppSizes.p12),
               Expanded(
                 child: Text(
-                  context.tr(order.titleKey),
+                  context.displayText(order.titleKey),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.start,
@@ -153,7 +156,7 @@ class _DetailsButton extends StatelessWidget {
             children: [
               // Text first so in RTL the eye sits to the left of the label.
               Text(
-                context.tr(labelKey),
+                context.displayText(labelKey),
                 style: StylesManager.subtitleRegular(colors.onSurface).copyWith(
                   fontSize: AppSizes.sp14,
                   fontWeight: FontWeight.w600,
@@ -256,7 +259,7 @@ class _ActionPill extends StatelessWidget {
                 // Label first → in RTL text sits on the right; white badge on the left.
                 Flexible(
                   child: Text(
-                    context.tr(labelKey),
+                    context.displayText(labelKey),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: StylesManager.subtitleRegular(ColorsManager.white)

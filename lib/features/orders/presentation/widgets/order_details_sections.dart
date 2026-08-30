@@ -1,11 +1,13 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
+import 'package:elite_academy/core/widgets/app_remote_image.dart';
 import 'package:elite_academy/features/orders/domain/entities/order_item.dart';
 import 'package:elite_academy/features/services/presentation/widgets/service_shared_widgets.dart';
 
@@ -28,12 +30,13 @@ class OrderServiceSummaryCard extends StatelessWidget {
     final isDark = context.isDarkMode;
     final size = AppSizes.w(72);
 
-    final image = Image.asset(
-      imageAsset,
+    final image = AppRemoteImage(
+      src: imageAsset,
       width: size,
       height: size,
       fit: BoxFit.cover,
-      matchTextDirection: false,
+      titleHint: titleKey,
+      fallbackSeed: titleKey,
     );
 
     return Container(
@@ -63,7 +66,7 @@ class OrderServiceSummaryCard extends StatelessWidget {
                 ),
                 SizedBox(height: AppSizes.h6),
                 Text(
-                  context.tr(titleKey),
+                  context.displayText(titleKey),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: StylesManager.languageLabel(colors.onSurface).copyWith(
@@ -114,7 +117,7 @@ class OrderTextSection extends StatelessWidget {
           ),
           SizedBox(height: AppSizes.h10),
           Text(
-            context.tr(bodyKey),
+            context.displayText(bodyKey),
             textAlign: TextAlign.start,
             style: StylesManager.subtitleRegular(colors.subtitle).copyWith(
               fontSize: AppSizes.sp13,
@@ -247,7 +250,7 @@ class OrderFileRow extends StatelessWidget {
           ),
           // RTL end (left): Download outermost, Eye beside it (matches reference).
           _RoundAction(
-            onTap: onPreview ?? () {},
+            onTap: onPreview,
             background: context.isDarkMode
                 ? colors.surface
                 : const Color(0xFFF3EEE6),
@@ -259,7 +262,7 @@ class OrderFileRow extends StatelessWidget {
           ),
           SizedBox(width: AppSizes.p8),
           _RoundAction(
-            onTap: onDownload ?? () {},
+            onTap: onDownload,
             background: ColorsManager.primary,
             child: AppAssetIcon(
               AssetsManager.downloadIcon,
@@ -280,22 +283,25 @@ class _RoundAction extends StatelessWidget {
     required this.child,
   });
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Color background;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: background,
-      shape: const CircleBorder(),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: SizedBox(
-          width: AppSizes.w(36),
-          height: AppSizes.w(36),
-          child: Center(child: child),
+    return Opacity(
+      opacity: onTap == null ? 0.45 : 1,
+      child: Material(
+        color: background,
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: AppSizes.w(36),
+            height: AppSizes.w(36),
+            child: Center(child: child),
+          ),
         ),
       ),
     );
@@ -323,7 +329,7 @@ class OrderInfoBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppSizes.r16),
       ),
       child: Text(
-        context.tr(textKey),
+        context.displayText(textKey),
         textAlign: TextAlign.center,
         style: StylesManager.subtitleRegular(colors.onSurface).copyWith(
           fontSize: AppSizes.sp13,

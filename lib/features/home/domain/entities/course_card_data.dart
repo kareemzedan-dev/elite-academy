@@ -1,5 +1,6 @@
 class CourseCardData {
   const CourseCardData({
+    this.id,
     required this.titleKey,
     required this.imageAsset,
     required this.rating,
@@ -10,6 +11,7 @@ class CourseCardData {
     this.categoryId,
   });
 
+  final String? id;
   final String titleKey;
   final String imageAsset;
   final double rating;
@@ -20,6 +22,7 @@ class CourseCardData {
   final String? categoryId;
 
   CourseCardData copyWith({
+    String? id,
     String? titleKey,
     String? imageAsset,
     double? rating,
@@ -30,6 +33,7 @@ class CourseCardData {
     String? categoryId,
   }) {
     return CourseCardData(
+      id: id ?? this.id,
       titleKey: titleKey ?? this.titleKey,
       imageAsset: imageAsset ?? this.imageAsset,
       rating: rating ?? this.rating,

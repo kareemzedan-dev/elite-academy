@@ -1,0 +1,39 @@
+import 'package:elite_academy/features/authentication/data/models/user_model.dart';
+import 'package:elite_academy/features/authentication/domain/entities/auth_session_entity.dart';
+
+abstract class AuthRemoteDataSource {
+  Future<AuthSessionEntity> login({
+    required String email,
+    required String password,
+  });
+
+  Future<void> register({
+    required String fullName,
+    required String email,
+    required String phoneCountryCode,
+    required String phoneNumber,
+    required String password,
+    required String confirmPassword,
+    required bool agreedToTerms,
+  });
+
+  Future<AuthSessionEntity> guestSession();
+
+  Future<void> logout();
+
+  Future<void> forgotPassword({required String email});
+
+  Future<OtpVerificationResultEntity> verifyOtp({
+    required String email,
+    required String code,
+  });
+
+  Future<void> resendOtp({required String email});
+
+  Future<void> resetPassword({
+    required String resetToken,
+    required String newPassword,
+  });
+
+  Future<UserModel> getCurrentUser();
+}

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/sheet_drag_handle.dart';
-import 'package:elite_academy/features/onboarding/presentation/view_models/onboarding_view_model.dart';
+import 'package:elite_academy/features/onboarding/presentation/cubits/onboarding_cubit.dart';
+import 'package:elite_academy/features/onboarding/presentation/cubits/onboarding_state.dart';
 import 'package:elite_academy/features/onboarding/presentation/widgets/onboarding_actions.dart';
 import 'package:elite_academy/features/onboarding/presentation/widgets/onboarding_page.dart';
 
@@ -35,66 +36,70 @@ class _OnboardingBodyState extends State<OnboardingBody> {
     super.dispose();
   }
 
-  Future<void> _finish(OnboardingViewModel viewModel) async {
-    await viewModel.completeOnboarding();
+  Future<void> _finish(OnboardingCubit cubit) async {
+    await cubit.completeOnboarding();
     if (!mounted) return;
     widget.onFinished?.call();
   }
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<OnboardingViewModel>();
+    final cubit = context.read<OnboardingCubit>();
     // Align content with the white sheet top (headerHeight), keeping overlap subtle.
     final sheetTopInset = widget.headerHeight;
 
-    return Column(
-      children: [
-        SizedBox(height: sheetTopInset),
-        SizedBox(height: AppSizes.h12),
-        const SheetDragHandle(),
-        Expanded(
-          child: PageView.builder(
-            controller: _pageController,
-            itemCount: viewModel.pageCount,
-            onPageChanged: viewModel.onPageChanged,
-            itemBuilder: (context, index) {
-              return LayoutBuilder(
-                builder: (context, constraints) {
-                  return SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: constraints.maxHeight,
-                      ),
-                      child: OnboardingPage(
-                        page: viewModel.pages[index],
-                        pageCount: viewModel.pageCount,
-                        currentIndex: viewModel.currentPage,
-                      ),
-                    ),
+    return BlocBuilder<OnboardingCubit, OnboardingState>(
+      builder: (context, state) {
+        return Column(
+          children: [
+            SizedBox(height: sheetTopInset),
+            SizedBox(height: AppSizes.h12),
+            const SheetDragHandle(),
+            Expanded(
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: state.pageCount,
+                onPageChanged: cubit.onPageChanged,
+                itemBuilder: (context, index) {
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
+                          ),
+                          child: OnboardingPage(
+                            page: state.pages[index],
+                            pageCount: state.pageCount,
+                            currentIndex: state.currentPage,
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
-              );
-            },
-          ),
-        ),
-        SizedBox(height: AppSizes.h24),
-        SafeArea(
-          top: false,
-          child: OnboardingActions(
-            isLoading: viewModel.isCompleting,
-            onSkip: () => _finish(viewModel),
-            onContinue: () {
-              if (viewModel.isLastPage) {
-                _finish(viewModel);
-              } else {
-                viewModel.nextPage(_pageController);
-              }
-            },
-          ),
-        ),
-        SizedBox(height: AppSizes.h16),
-      ],
+              ),
+            ),
+            SizedBox(height: AppSizes.h24),
+            SafeArea(
+              top: false,
+              child: OnboardingActions(
+                isLoading: state.isCompleting,
+                onSkip: () => _finish(cubit),
+                onContinue: () {
+                  if (state.isLastPage) {
+                    _finish(cubit);
+                  } else {
+                    cubit.nextPage(_pageController);
+                  }
+                },
+              ),
+            ),
+            SizedBox(height: AppSizes.h16),
+          ],
+        );
+      },
     );
   }
 }

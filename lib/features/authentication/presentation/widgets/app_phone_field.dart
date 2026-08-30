@@ -47,6 +47,8 @@ class AppPhoneField extends StatelessWidget {
         fontSize: AppSizes.sp14,
       ),
       decoration: InputDecoration(
+        hintText: hintText,
+        hintStyle: StylesManager.subtitleRegular(colors.subtitle),
         counterText: '',
         filled: true,
         fillColor: fill,
@@ -61,6 +63,7 @@ class AppPhoneField extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                
                 ValueListenableBuilder<TextEditingValue>(
                   valueListenable: controller,
                   builder: (context, value, _) {
@@ -76,6 +79,7 @@ class AppPhoneField extends StatelessWidget {
                   AssetsManager.phoneIcon,
                   color: colors.onSurface,
                 ),
+                
               ],
             ),
           ),
@@ -110,27 +114,11 @@ class AppPhoneField extends StatelessWidget {
                   height: AppSizes.h20,
                   color: colors.divider,
                 ),
-                 Text.rich(
-          TextSpan(
-            
-            children: [
-                TextSpan(
-                text: ' *',
-                style: StylesManager.subtitleRegular(ColorsManager.error),
-              ),
-              TextSpan(
-                text: hintText,
-                style: StylesManager.subtitleRegular(colors.subtitle),
-              ),
-             
-            ],
-          ),
-        ),
+                 
               ],
             ),
           ),
         ),
-     
         floatingLabelBehavior: FloatingLabelBehavior.never,
         enabledBorder: _border(colors.divider),
         focusedBorder: _border(colors.buttonBackground),

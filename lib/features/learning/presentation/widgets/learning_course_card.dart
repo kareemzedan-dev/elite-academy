@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -7,6 +8,7 @@ import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
 import 'package:elite_academy/core/widgets/app_icon.dart';
+import 'package:elite_academy/core/widgets/app_remote_image.dart';
 import 'package:elite_academy/features/learning/domain/entities/learning_course.dart';
 
 class LearningCourseCard extends StatelessWidget {
@@ -88,7 +90,7 @@ class LearningCourseCard extends StatelessWidget {
                       ),
                       SizedBox(height: AppSizes.h8),
                       Text(
-                        context.tr(course.titleKey),
+                        context.displayText(course.titleKey),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: StylesManager.languageLabel(colors.onSurface)
@@ -136,10 +138,14 @@ class _CourseThumb extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(
-              course.imageAsset,
+            AppRemoteImage(
+              src: course.imageAsset,
               fit: BoxFit.cover,
               matchTextDirection: false,
+              titleHint: course.titleKey,
+              fallbackSeed: course.courseId.isNotEmpty
+                  ? course.courseId
+                  : course.id,
             ),
             PositionedDirectional(
               top: AppSizes.p8,

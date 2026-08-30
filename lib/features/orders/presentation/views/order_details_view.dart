@@ -5,6 +5,7 @@ import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
+import 'package:elite_academy/core/utils/remote_file_actions.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
@@ -34,9 +35,10 @@ class OrderDetailsView extends StatelessWidget {
             maxRating: 5,
             lecturesCount: 0,
             hoursCount: 0,
-            payment: OrderSummaryData.demoPayment,
+            payment: OrderSummaryData.pendingPayment,
             isService: true,
             priceLabelKey: 'order_summary_service_price',
+            orderId: order.id,
           ),
         ),
       ),
@@ -56,6 +58,29 @@ class OrderDetailsView extends StatelessWidget {
         builder: (_) => FreeEditRequestView(order: order),
       ),
     );
+  }
+
+  Future<void> _previewAttachment(
+    BuildContext context,
+    OrderAttachment attachment,
+  ) {
+    return RemoteFileActions.preview(
+      context,
+      rawUrl: attachment.url,
+      fileName: attachment.name,
+    );
+  }
+
+  Future<void> _downloadAttachment(
+    BuildContext context,
+    OrderAttachment attachment,
+  ) async {
+    final ok = await RemoteFileActions.download(attachment.url);
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('error_file_unavailable'.tr())),
+      );
+    }
   }
 
   @override
@@ -111,6 +136,8 @@ class OrderDetailsView extends StatelessWidget {
               titleKey: attachmentTitle,
               attachment: order.attachment!,
               iconAsset: AssetsManager.documentIcon,
+              onPreview: () => _previewAttachment(context, order.attachment!),
+              onDownload: () => _downloadAttachment(context, order.attachment!),
             ),
           ],
           if (order.deliveryAttachment != null) ...[
@@ -119,6 +146,10 @@ class OrderDetailsView extends StatelessWidget {
               titleKey: 'orders_delivery_file',
               attachment: order.deliveryAttachment!,
               iconAsset: AssetsManager.documentIcon,
+              onPreview: () =>
+                  _previewAttachment(context, order.deliveryAttachment!),
+              onDownload: () =>
+                  _downloadAttachment(context, order.deliveryAttachment!),
             ),
           ],
           if (order.status == OrderStatus.editing) ...[

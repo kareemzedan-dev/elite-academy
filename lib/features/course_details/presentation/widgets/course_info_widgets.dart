@@ -1,8 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
+import 'package:elite_academy/core/widgets/user_avatar.dart';
 
 /// Price like `99.00 د.أ` with smaller decimals.
 class CoursePriceRow extends StatelessWidget {
@@ -62,12 +64,16 @@ class InstructorCard extends StatelessWidget {
 
   final String nameKey;
   final String titleKey;
+
+  /// Network URL when available; empty → name initial via [UserAvatar].
   final String avatarAsset;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isDark = context.isDarkMode;
+    final name = context.displayText(nameKey);
+    final title = context.displayText(titleKey);
 
     return Container(
       padding: EdgeInsets.all(AppSizes.p12),
@@ -77,28 +83,32 @@ class InstructorCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: AppSizes.w(22),
-            backgroundImage: AssetImage(avatarAsset),
+          UserAvatar(
+            name: name,
+            imageUrl: avatarAsset,
+            size: AppSizes.w(44),
           ),
           SizedBox(width: AppSizes.p12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  context.tr(nameKey),
-                  style: StylesManager.languageLabel(colors.onSurface).copyWith(
-                    fontSize: AppSizes.sp14,
-                    fontWeight: FontWeight.w700,
+                if (name.isNotEmpty)
+                  Text(
+                    name,
+                    style: StylesManager.languageLabel(colors.onSurface).copyWith(
+                      fontSize: AppSizes.sp14,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                SizedBox(height: AppSizes.h4),
-                Text(
-                  context.tr(titleKey),
-                  style: StylesManager.subtitleRegular(colors.subtitle)
-                      .copyWith(fontSize: AppSizes.sp12),
-                ),
+                if (title.isNotEmpty) ...[
+                  SizedBox(height: AppSizes.h4),
+                  Text(
+                    title,
+                    style: StylesManager.subtitleRegular(colors.subtitle)
+                        .copyWith(fontSize: AppSizes.sp12),
+                  ),
+                ],
               ],
             ),
           ),

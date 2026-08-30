@@ -5,7 +5,7 @@ class ProfileUser {
     required this.phoneKey,
     required this.universityKey,
     required this.specializationKey,
-    required this.avatarAsset,
+    this.avatarSrc,
   });
 
   final String nameKey;
@@ -13,5 +13,5 @@ class ProfileUser {
   final String phoneKey;
   final String universityKey;
   final String specializationKey;
-  final String avatarAsset;
+  final String? avatarSrc;
 }

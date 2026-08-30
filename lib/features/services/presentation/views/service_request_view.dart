@@ -1,6 +1,14 @@
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:elite_academy/core/auth/auth_prompt_reason.dart';
+import 'package:elite_academy/core/auth/auth_required_action.dart';
+import 'package:elite_academy/core/error/failure_message.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -13,8 +21,9 @@ import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/features/checkout/domain/entities/order_summary_data.dart';
 import 'package:elite_academy/features/checkout/presentation/views/order_summary_view.dart';
 import 'package:elite_academy/features/checkout/presentation/widgets/order_confirmation_sheet.dart';
+import 'package:elite_academy/features/orders/domain/usecases/create_order_usecase.dart';
 import 'package:elite_academy/features/services/domain/entities/service_item.dart';
-import 'package:elite_academy/features/services/presentation/view_models/service_request_view_model.dart';
+import 'package:elite_academy/features/services/presentation/cubits/service_request_cubit.dart';
 import 'package:elite_academy/features/services/presentation/widgets/service_shared_widgets.dart';
 
 class ServiceRequestView extends StatelessWidget {
@@ -26,8 +35,11 @@ class ServiceRequestView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => ServiceRequestViewModel(service: service),
+    return BlocProvider(
+      create: (_) => ServiceRequestCubit(
+        service: service,
+        createOrderUseCase: context.read<CreateOrderUseCase>(),
+      ),
       child: const _ServiceRequestBody(),
     );
   }
@@ -37,32 +49,48 @@ class _ServiceRequestBody extends StatelessWidget {
   const _ServiceRequestBody();
 
   Future<void> _submit(BuildContext context) async {
-    final vm = context.read<ServiceRequestViewModel>();
-    final service = vm.service;
+    final cubit = context.read<ServiceRequestCubit>();
+    final service = cubit.state.service;
 
-    if (service.isQuote) {
-      await OrderConfirmationSheet.show(
-        context,
-        titleKey: 'service_quote_success_title',
-        bodyKey: 'service_quote_success_body',
-        illustrationAsset: AssetsManager.orderSuccessIllustration,
-        onGoToOrders: () {
-          Navigator.of(context).popUntil((route) => route.isFirst);
-        },
-        onContinueBrowsing: () {
-          Navigator.of(context).popUntil((route) => route.isFirst);
-        },
+    if (!cubit.state.canSubmit) return;
+
+    // Paid services: keep form local and continue to checkout — NO create yet.
+    if (!service.isQuote) {
+      final fields = cubit.buildRequestFields();
+      if (fields == null) return;
+      debugPrint(
+        '[OrderFlow] Paid service form continue → navigation only '
+        '(no create; serviceId=${service.id})',
+      );
+      if (!context.mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => OrderSummaryView(
+            data: OrderSummaryData.fromService(
+              service,
+              requestFields: fields,
+            ),
+          ),
+        ),
       );
       return;
     }
 
-    if (!context.mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => OrderSummaryView(
-          data: OrderSummaryData.fromService(service),
-        ),
-      ),
+    // Quote services: this button is the final confirmation.
+    final order = await cubit.submitQuoteRequest();
+    if (order == null || !context.mounted) return;
+
+    await OrderConfirmationSheet.show(
+      context,
+      titleKey: 'service_quote_success_title',
+      bodyKey: 'service_quote_success_body',
+      illustrationAsset: AssetsManager.orderSuccessIllustration,
+      onGoToOrders: () {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      },
+      onContinueBrowsing: () {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      },
     );
   }
 
@@ -70,118 +98,223 @@ class _ServiceRequestBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isDark = context.isDarkMode;
-    final vm = context.watch<ServiceRequestViewModel>();
-    final service = vm.service;
+    final cubit = context.watch<ServiceRequestCubit>();
+    final state = cubit.state;
+    final service = state.service;
 
-    return FeatureSheetScaffold(
-      title: context.tr(service.formTitleKey),
-      backStyle: FeatureBackStyle.navy,
-      footer: SafeArea(
-        top: false,
-        child: Padding(
+    return BlocListener<ServiceRequestCubit, ServiceRequestState>(
+      listenWhen: (previous, current) =>
+          previous.pickErrorKey != current.pickErrorKey ||
+          previous.failure != current.failure,
+      listener: (context, state) {
+        final messenger = ScaffoldMessenger.of(context);
+        if (state.pickErrorKey != null) {
+          messenger.showSnackBar(
+            SnackBar(content: Text(context.tr(state.pickErrorKey!))),
+          );
+        }
+        final failure = state.failure;
+        if (failure != null) {
+          messenger.showSnackBar(
+            SnackBar(content: Text(failureMessage(failure))),
+          );
+        }
+      },
+      child: FeatureSheetScaffold(
+        title: context.displayText(service.formTitleKey),
+        backStyle: FeatureBackStyle.navy,
+        footer: SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsetsDirectional.only(
+              start: AppSizes.p20,
+              end: AppSizes.p20,
+              bottom: AppSizes.h16,
+              top: AppSizes.h8,
+            ),
+            child: PrimaryButton(
+              label: context.displayText(service.formSubmitKey),
+              showForwardIcon: true,
+              isLoading: state.isSubmitting,
+              onPressed: state.canSubmit
+                  ? () {
+                      AuthRequiredAction.run(
+                        context,
+                        reason: AuthPromptReason.checkout,
+                        onAuthenticated: () => _submit(context),
+                      );
+                    }
+                  : null,
+            ),
+          ),
+        ),
+        body: ListView(
           padding: EdgeInsetsDirectional.only(
             start: AppSizes.p20,
             end: AppSizes.p20,
+            top: AppSizes.h16,
             bottom: AppSizes.h16,
-            top: AppSizes.h8,
           ),
-          child: PrimaryButton(
-            label: context.tr(service.formSubmitKey),
-            showForwardIcon: true,
-            onPressed: vm.canSubmit ? () => _submit(context) : null,
-          ),
+          children: [
+            ServiceSummaryCard(service: service),
+            SizedBox(height: AppSizes.h20),
+            if (service.formType == ServiceFormType.lessons) ...[
+              const ServiceFormSectionHeader(
+                labelKey: 'service_form_subject_label',
+              ),
+              SizedBox(height: AppSizes.h10),
+              _ServiceTextField(
+                hintKey: 'service_form_subject_hint',
+                onChanged: cubit.setSubject,
+                prefixIconAsset: AssetsManager.bookIcon,
+              ),
+              SizedBox(height: AppSizes.h16),
+              const ServiceFormSectionHeader(
+                labelKey: 'service_form_level_label',
+              ),
+              SizedBox(height: AppSizes.h10),
+              _ServiceTextField(
+                hintKey: 'service_form_level_hint',
+                onChanged: cubit.setLevel,
+                prefixIconAsset: AssetsManager.medalStarIcon,
+              ),
+              SizedBox(height: AppSizes.h16),
+              const ServiceFormSectionHeader(
+                labelKey: 'service_form_sessions_label',
+              ),
+              SizedBox(height: AppSizes.h10),
+              _SessionsDropdown(
+                value: state.sessions,
+                onChanged: cubit.setSessions,
+              ),
+            ] else ...[
+              ServiceFormSectionHeader(
+                labelKey: service.descriptionLabelKey ??
+                    'service_form_specialty_label',
+                iconAsset: service.formType == ServiceFormType.thesis
+                    ? AssetsManager.documentIcon
+                    : AssetsManager.briefcaseIcon,
+              ),
+              SizedBox(height: AppSizes.h10),
+              _ServiceTextField(
+                hintKey: service.descriptionHintKey ??
+                    'service_form_specialty_hint',
+                onChanged: cubit.setDescription,
+                minLines: 4,
+                maxLines: 6,
+              ),
+              SizedBox(height: AppSizes.h16),
+              ServiceFormSectionHeader(
+                labelKey: service.uploadLabelKey ??
+                    'service_form_upload_instructions_label',
+                iconAsset: AssetsManager.assignmentUploadIcon,
+              ),
+              SizedBox(height: AppSizes.h10),
+              Container(
+                padding: EdgeInsets.all(AppSizes.p12),
+                decoration: BoxDecoration(
+                  color: isDark ? colors.surface : ColorsManager.lightGray,
+                  borderRadius: BorderRadius.circular(AppSizes.r16),
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    AbsorbPointer(
+                      absorbing: state.isPickingFile,
+                      child: AppUploadZone(
+                        onTap: cubit.pickFile,
+                        hintTitleKey: service.uploadHintTitleKey ??
+                            'service_form_upload_instructions_title',
+                        hintActionKey: 'upload_receipt_hint_action',
+                        formatsKey: 'upload_receipt_hint_formats',
+                        preview: state.uploadedFile == null
+                            ? null
+                            : _SelectedImagePreview(
+                                file: state.uploadedFile!,
+                                onChange: cubit.pickFile,
+                                onRemove: cubit.clearFile,
+                              ),
+                      ),
+                    ),
+                    if (state.isPickingFile)
+                      const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: CircularProgressIndicator(),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ],
         ),
       ),
-      body: ListView(
-        padding: EdgeInsetsDirectional.only(
-          start: AppSizes.p20,
-          end: AppSizes.p20,
-          top: AppSizes.h16,
-          bottom: AppSizes.h16,
+    );
+  }
+}
+
+class _SelectedImagePreview extends StatelessWidget {
+  const _SelectedImagePreview({
+    required this.file,
+    required this.onChange,
+    required this.onRemove,
+  });
+
+  final XFile file;
+  final VoidCallback onChange;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppSizes.r12),
+          child: Image.file(
+            File(file.path),
+            height: AppSizes.h(160),
+            width: double.infinity,
+            fit: BoxFit.cover,
+            matchTextDirection: false,
+          ),
         ),
-        children: [
-          ServiceSummaryCard(service: service),
-          SizedBox(height: AppSizes.h20),
-          if (service.formType == ServiceFormType.lessons) ...[
-            const ServiceFormSectionHeader(
-              labelKey: 'service_form_subject_label',
-            ),
-            SizedBox(height: AppSizes.h10),
-            _ServiceTextField(
-              hintKey: 'service_form_subject_hint',
-              onChanged: vm.setSubject,
-              prefixIconAsset: AssetsManager.bookIcon,
-            ),
-            SizedBox(height: AppSizes.h16),
-            const ServiceFormSectionHeader(
-              labelKey: 'service_form_level_label',
-            ),
-            SizedBox(height: AppSizes.h10),
-            _ServiceTextField(
-              hintKey: 'service_form_level_hint',
-              onChanged: vm.setLevel,
-              prefixIconAsset: AssetsManager.medalStarIcon,
-            ),
-            SizedBox(height: AppSizes.h16),
-            const ServiceFormSectionHeader(
-              labelKey: 'service_form_sessions_label',
-            ),
-            SizedBox(height: AppSizes.h10),
-            _SessionsDropdown(
-              value: vm.sessions,
-              onChanged: vm.setSessions,
-            ),
-          ] else ...[
-            ServiceFormSectionHeader(
-              labelKey: service.descriptionLabelKey ??
-                  'service_form_specialty_label',
-              iconAsset: service.formType == ServiceFormType.thesis
-                  ? AssetsManager.documentIcon
-                  : AssetsManager.briefcaseIcon,
-            ),
-            SizedBox(height: AppSizes.h10),
-            _ServiceTextField(
-              hintKey: service.descriptionHintKey ??
-                  'service_form_specialty_hint',
-              onChanged: vm.setDescription,
-              minLines: 4,
-              maxLines: 6,
-            ),
-            SizedBox(height: AppSizes.h16),
-            ServiceFormSectionHeader(
-              labelKey: service.uploadLabelKey ??
-                  'service_form_upload_instructions_label',
-              iconAsset: AssetsManager.assignmentUploadIcon,
-            ),
-            SizedBox(height: AppSizes.h10),
-            Container(
-              padding: EdgeInsets.all(AppSizes.p12),
-              decoration: BoxDecoration(
-                color: isDark ? colors.surface : ColorsManager.lightGray,
-                borderRadius: BorderRadius.circular(AppSizes.r16),
+        SizedBox(height: AppSizes.h8),
+        Text(
+          file.name,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: StylesManager.subtitleRegular(context.appColors.subtitle)
+              .copyWith(fontSize: AppSizes.sp12),
+        ),
+        SizedBox(height: AppSizes.h4),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            TextButton(
+              onPressed: onChange,
+              child: Text(
+                context.tr('upload_receipt_change'),
+                style: StylesManager.languageLabel(ColorsManager.primary)
+                    .copyWith(
+                  fontSize: AppSizes.sp13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              child: AppUploadZone(
-                onTap: vm.pickDemoFile,
-                hintTitleKey: service.uploadHintTitleKey ??
-                    'service_form_upload_instructions_title',
-                hintActionKey: 'upload_receipt_hint_action',
-                formatsKey: 'upload_receipt_hint_formats',
-                preview: vm.uploadedFileName == null
-                    ? null
-                    : Text(
-                        vm.uploadedFileName!,
-                        textAlign: TextAlign.center,
-                        style: StylesManager.languageLabel(colors.onSurface)
-                            .copyWith(
-                          fontSize: AppSizes.sp14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+            ),
+            TextButton(
+              onPressed: onRemove,
+              child: Text(
+                context.tr('service_form_upload_remove'),
+                style: StylesManager.languageLabel(ColorsManager.error)
+                    .copyWith(
+                  fontSize: AppSizes.sp13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -213,7 +346,7 @@ class _ServiceTextField extends StatelessWidget {
       style: StylesManager.subtitleRegular(colors.onSurface)
           .copyWith(fontSize: AppSizes.sp13),
       decoration: InputDecoration(
-        hintText: context.tr(hintKey),
+        hintText: context.displayText(hintKey),
         hintStyle: StylesManager.subtitleRegular(colors.subtitle)
             .copyWith(fontSize: AppSizes.sp13),
         filled: true,
@@ -279,7 +412,7 @@ class _SessionsDropdown extends StatelessWidget {
             Icons.keyboard_arrow_down_rounded,
             color: colors.subtitle,
           ),
-          items: ServiceRequestViewModel.sessionOptions
+          items: ServiceRequestCubit.sessionOptions
               .map(
                 (n) => DropdownMenuItem(
                   value: n,

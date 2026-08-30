@@ -1,11 +1,13 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
+import 'package:elite_academy/core/widgets/user_avatar.dart';
 import 'package:elite_academy/features/course_details/domain/entities/course_details_data.dart';
 
 class CourseReviewsTab extends StatelessWidget {
@@ -187,9 +189,10 @@ class ReviewCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: AppSizes.w(18),
-                backgroundImage: AssetImage(review.avatarAsset),
+              UserAvatar(
+                name: context.displayText(review.nameKey),
+                imageUrl: review.avatarUrl,
+                size: AppSizes.w(36),
               ),
               SizedBox(width: AppSizes.p10),
               Expanded(
@@ -197,7 +200,7 @@ class ReviewCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      context.tr(review.nameKey),
+                      context.displayText(review.nameKey),
                       style: StylesManager.languageLabel(colors.onSurface)
                           .copyWith(
                         fontSize: AppSizes.sp13,
@@ -215,7 +218,7 @@ class ReviewCard extends StatelessWidget {
                         SizedBox(width: AppSizes.p4),
                         Flexible(
                           child: Text(
-                            context.tr(review.dateKey),
+                            context.displayText(review.dateKey),
                             style: StylesManager.subtitleRegular(
                               colors.subtitle,
                             ).copyWith(fontSize: AppSizes.sp11),
@@ -245,7 +248,7 @@ class ReviewCard extends StatelessWidget {
           ),
           SizedBox(height: AppSizes.h12),
           Text(
-            context.tr(review.bodyKey),
+            context.displayText(review.bodyKey),
             style: StylesManager.subtitleRegular(colors.subtitle).copyWith(
               fontSize: AppSizes.sp13,
               height: 1.45,

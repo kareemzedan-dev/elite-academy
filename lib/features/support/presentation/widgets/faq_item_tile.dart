@@ -1,5 +1,5 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -48,7 +48,7 @@ class FaqItemTile extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      item.questionKey.tr(),
+                      item.questionKey.trOrRaw(),
                       style: StylesManager.languageLabel(
                         expanded
                             ? ColorsManager.otpActiveBorder
@@ -87,7 +87,7 @@ class FaqItemTile extends StatelessWidget {
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: Text(
-                    item.answerKey.tr(),
+                    item.answerKey.trOrRaw(),
                     style: StylesManager.subtitleRegular(colors.subtitle)
                         .copyWith(
                       fontSize: AppSizes.sp13,

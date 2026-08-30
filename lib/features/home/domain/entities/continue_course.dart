@@ -1,5 +1,7 @@
 class ContinueCourse {
   const ContinueCourse({
+    required this.enrollmentId,
+    required this.courseId,
     required this.titleKey,
     required this.instructorKey,
     required this.imageAsset,
@@ -8,6 +10,9 @@ class ContinueCourse {
     required this.totalLectures,
   });
 
+  /// Backend enrollment `_id` — use this to open Course Home.
+  final String enrollmentId;
+  final String courseId;
   final String titleKey;
   final String instructorKey;
   final String imageAsset;

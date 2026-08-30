@@ -21,7 +21,17 @@ class AssetsManager {
   static const String onboarding3 = '$_images/onboarding3.png';
   static const String homeBanner = '$_images/banner.png';
   static const String avatar = '$_images/avatar.png';
-  static const String courseThumbnail = '$_images/course_thumbnail.png';
+
+  /// Legacy key — aliases the clean education default (not digital marketing).
+  static const String courseThumbnail = coursePlaceholderDefault;
+
+  /// Category-aware course cover fallbacks (local assets only).
+  static const String coursePlaceholderDefault = '$_images/service1.png';
+  static const String coursePlaceholderProgramming = '$_images/service5.png';
+  static const String coursePlaceholderDesign = '$_icons/course_image_1.png';
+  static const String coursePlaceholderBusiness = '$_icons/course_image_2.png';
+  static const String coursePlaceholderLanguages = '$_images/service3.png';
+  static const String coursePlaceholderMathematics = '$_images/service2.png';
 
   // Flags
   static const String flagArabic = '$_icons/flag_arabic.svg';
@@ -40,6 +50,7 @@ class AssetsManager {
   // Home / navigation
   static const String notificationIcon = '$_icons/notification_icon.svg';
   static const String supportIcon = '$_icons/support_icon.svg';
+  static const String chatIcon = '$_icons/chat.svg';
   static const String searchIcon = '$_icons/search_icon.svg';
   static const String heartIcon = '$_icons/heart_icon.svg';
   static const String starIcon = '$_icons/star_icon.svg';

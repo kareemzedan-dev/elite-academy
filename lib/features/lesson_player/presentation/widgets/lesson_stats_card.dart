@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -58,7 +59,7 @@ class LessonStatsCard extends StatelessWidget {
           Expanded(
             child: _StatCell(
               label: context.tr('lesson_player_duration'),
-              value: context.tr(data.durationLabelKey),
+              value: context.displayText(data.durationLabelKey),
               icon: _MiniCircle(
                 child: AppIcon(
                   Icons.hourglass_bottom_rounded,

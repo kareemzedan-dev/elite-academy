@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -9,7 +10,7 @@ import 'package:elite_academy/core/widgets/app_icon.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/features/quiz/domain/entities/quiz_data.dart';
-import 'package:elite_academy/features/quiz/presentation/view_models/quiz_view_model.dart';
+import 'package:elite_academy/features/quiz/presentation/cubits/quiz_cubit.dart';
 import 'package:elite_academy/features/quiz/presentation/views/course_completion_view.dart';
 
 class QuizReviewView extends StatelessWidget {
@@ -20,7 +21,8 @@ class QuizReviewView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final vm = context.watch<QuizViewModel>();
+    final cubit = context.watch<QuizCubit>();
+    final state = cubit.state;
 
     return FeatureSheetScaffold(
       title: context.tr('quiz_review_title'),
@@ -58,7 +60,7 @@ class QuizReviewView extends StatelessWidget {
           Text(
             context.tr(
               'quiz_review_summary',
-              args: ['${vm.correctCount}', '${vm.totalQuestions}'],
+              args: ['${state.correctCount}', '${state.totalQuestions}'],
             ),
             style: StylesManager.languageLabel(colors.onSurface).copyWith(
               fontSize: AppSizes.sp15,
@@ -66,7 +68,7 @@ class QuizReviewView extends StatelessWidget {
             ),
           ),
           SizedBox(height: AppSizes.h14),
-          for (final item in vm.reviews) ...[
+          for (final item in state.reviews) ...[
             _ReviewCard(item: item),
             SizedBox(height: AppSizes.h10),
           ],
@@ -136,7 +138,7 @@ class _ReviewCard extends StatelessWidget {
                       'quiz_review_question_label',
                       args: [
                         '${item.questionNumber}',
-                        context.tr(item.questionKey),
+                        context.displayText(item.questionKey),
                       ],
                     ),
                     style: StylesManager.languageLabel(colors.onSurface)
@@ -151,7 +153,7 @@ class _ReviewCard extends StatelessWidget {
                 Text(
                   context.tr(
                     'quiz_review_your_answer',
-                    args: [context.tr(item.userAnswerKey)],
+                    args: [context.displayText(item.userAnswerKey)],
                   ),
                   style: StylesManager.subtitleRegular(answerColor).copyWith(
                     fontSize: AppSizes.sp12,
@@ -163,7 +165,7 @@ class _ReviewCard extends StatelessWidget {
                   Text(
                     context.tr(
                       'quiz_review_correct_answer',
-                      args: [context.tr(item.correctAnswerKey)],
+                      args: [context.displayText(item.correctAnswerKey)],
                     ),
                     style: StylesManager.subtitleRegular(colors.onSurface)
                         .copyWith(

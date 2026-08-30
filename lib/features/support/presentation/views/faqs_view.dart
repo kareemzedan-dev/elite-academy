@@ -1,10 +1,13 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/error/failure_message.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
-import 'package:elite_academy/features/support/presentation/view_models/faqs_view_model.dart';
+import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
+import 'package:elite_academy/features/support/domain/usecases/get_faqs_usecase.dart';
+import 'package:elite_academy/features/support/presentation/cubits/faqs_cubit.dart';
 import 'package:elite_academy/features/support/presentation/widgets/faq_item_tile.dart';
 import 'package:elite_academy/features/support/presentation/widgets/support_info_banner.dart';
 
@@ -15,8 +18,10 @@ class FaqsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => FaqsViewModel(),
+    return BlocProvider(
+      create: (_) => FaqsCubit(
+        getFaqsUseCase: context.read<GetFaqsUseCase>(),
+      )..load(),
       child: const _FaqsBody(),
     );
   }
@@ -27,34 +32,67 @@ class _FaqsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<FaqsViewModel>();
+    final cubit = context.read<FaqsCubit>();
 
-    return FeatureSheetScaffold(
-      title: 'faqs_title'.tr(),
-      backStyle: FeatureBackStyle.navy,
-      body: ListView(
-        padding: EdgeInsetsDirectional.only(
-          start: AppSizes.p16,
-          end: AppSizes.p16,
-          top: AppSizes.h16,
-          bottom: AppSizes.h24,
-        ),
-        children: [
-          SupportInfoBanner(
-            text: 'faqs_banner'.tr(),
-            illustrationAsset: AssetsManager.faqsIllustration,
-          ),
-          SizedBox(height: AppSizes.h16),
-          for (var i = 0; i < vm.items.length; i++) ...[
-            FaqItemTile(
-              item: vm.items[i],
-              expanded: vm.expandedIndex == i,
-              onTap: () => vm.toggle(i),
-            ),
-            if (i != vm.items.length - 1) SizedBox(height: AppSizes.h10),
-          ],
-        ],
-      ),
+    return BlocBuilder<FaqsCubit, FaqsState>(
+      builder: (context, state) {
+        return FeatureSheetScaffold(
+          title: 'faqs_title'.tr(),
+          backStyle: FeatureBackStyle.navy,
+          body: state.isLoading
+              ? const FaqsListShimmer()
+              : state.hasError
+                  ? Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(AppSizes.p24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              failureMessage(state.failure!),
+                              textAlign: TextAlign.center,
+                            ),
+                            SizedBox(height: AppSizes.h12),
+                            TextButton(
+                              onPressed: cubit.load,
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : ListView(
+                      padding: EdgeInsetsDirectional.only(
+                        start: AppSizes.p16,
+                        end: AppSizes.p16,
+                        top: AppSizes.h16,
+                        bottom: AppSizes.h24,
+                      ),
+                      children: [
+                        SupportInfoBanner(
+                          text: 'faqs_banner'.tr(),
+                          illustrationAsset: AssetsManager.faqsIllustration,
+                        ),
+                        SizedBox(height: AppSizes.h16),
+                        if (state.isEmpty)
+                          Text(
+                            'orders_empty_title'.tr(),
+                            textAlign: TextAlign.center,
+                          )
+                        else
+                          for (var i = 0; i < state.items.length; i++) ...[
+                            FaqItemTile(
+                              item: state.items[i],
+                              expanded: state.expandedIndex == i,
+                              onTap: () => cubit.toggle(i),
+                            ),
+                            if (i != state.items.length - 1)
+                              SizedBox(height: AppSizes.h10),
+                          ],
+                      ],
+                    ),
+        );
+      },
     );
   }
 }

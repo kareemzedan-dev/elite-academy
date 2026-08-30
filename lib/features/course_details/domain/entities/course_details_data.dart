@@ -6,10 +6,12 @@ class CourseIncludeItem {
   const CourseIncludeItem({
     required this.iconAsset,
     required this.labelKey,
+    this.labelArgs,
   });
 
   final String iconAsset;
   final String labelKey;
+  final List<String>? labelArgs;
 }
 
 class CourseLesson {
@@ -17,11 +19,17 @@ class CourseLesson {
     required this.titleKey,
     required this.type,
     this.durationKey,
+    this.lessonId,
+    this.videoUrl,
+    this.isFreeTrial = false,
   });
 
   final String titleKey;
   final LessonType type;
   final String? durationKey;
+  final String? lessonId;
+  final String? videoUrl;
+  final bool isFreeTrial;
 }
 
 class CourseSection {
@@ -44,14 +52,16 @@ class CourseReview {
     required this.dateKey,
     required this.bodyKey,
     required this.rating,
-    required this.avatarAsset,
+    this.avatarUrl,
   });
 
   final String nameKey;
   final String dateKey;
   final String bodyKey;
   final double rating;
-  final String avatarAsset;
+
+  /// Remote avatar URL when the API provides one; otherwise null → initial.
+  final String? avatarUrl;
 }
 
 class CourseDetailsData {
@@ -72,6 +82,8 @@ class CourseDetailsData {
     required this.averageRating,
     required this.totalReviews,
     required this.ratingBreakdown,
+    this.categoryId,
+    this.courseId,
   });
 
   final String titleKey;
@@ -81,6 +93,8 @@ class CourseDetailsData {
   final double reviewsScore;
   final String instructorNameKey;
   final String instructorTitleKey;
+
+  /// Instructor image URL or empty; UI uses [UserAvatar] / network handling.
   final String instructorAvatar;
   final String aboutKey;
   final List<CourseIncludeItem> includes;
@@ -92,4 +106,10 @@ class CourseDetailsData {
 
   /// Stars 5→1 mapped to counts.
   final Map<int, int> ratingBreakdown;
+
+  /// Catalog category id — used only for themed image fallbacks.
+  final String? categoryId;
+
+  /// Course id — stable seed for fallback variety when category is unknown.
+  final String? courseId;
 }

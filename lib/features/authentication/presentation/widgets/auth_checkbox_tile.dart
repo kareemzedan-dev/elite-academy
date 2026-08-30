@@ -4,7 +4,6 @@ import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/app_icon.dart';
 
-
 class AuthCheckboxTile extends StatelessWidget {
   const AuthCheckboxTile({
     super.key,
@@ -23,14 +22,14 @@ class AuthCheckboxTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
 
-    return InkWell(
-      onTap: () => onChanged(!value),
-      borderRadius: BorderRadius.circular(AppSizes.r8),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Start side: checkbox (right in RTL / left in LTR) — matches Arabic ref.
-          AnimatedContainer(
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Checkbox only — keeps tappable links in [labelWidget] working.
+        InkWell(
+          onTap: () => onChanged(!value),
+          customBorder: const CircleBorder(),
+          child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             width: AppSizes.w20,
             height: AppSizes.w20,
@@ -50,17 +49,20 @@ class AuthCheckboxTile extends StatelessWidget {
                   )
                 : null,
           ),
-          SizedBox(width: AppSizes.p8),
-          Flexible(
-            child: labelWidget ??
-                Text(
+        ),
+        SizedBox(width: AppSizes.p8),
+        Flexible(
+          child: labelWidget ??
+              GestureDetector(
+                onTap: () => onChanged(!value),
+                child: Text(
                   label,
                   style: StylesManager.subtitleRegular(colors.onSurface)
                       .copyWith(fontSize: AppSizes.sp13),
                 ),
-          ),
-        ],
-      ),
+              ),
+        ),
+      ],
     );
   }
 }

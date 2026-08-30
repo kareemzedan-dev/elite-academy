@@ -1,64 +1,52 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/navigation/app_routes.dart';
+import 'package:elite_academy/core/navigation/app_startup_navigator.dart';
+import 'package:elite_academy/core/security/screen_protection_scope.dart';
 import 'package:elite_academy/core/theme/theme_app.dart';
-import 'package:elite_academy/core/theme/theme_view_model.dart';
+import 'package:elite_academy/core/theme/theme_cubit.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
-import 'package:elite_academy/features/authentication/presentation/views/login_view.dart';
-import 'package:elite_academy/features/language/presentation/views/select_language_view.dart';
-import 'package:elite_academy/features/onboarding/presentation/views/onboarding_view.dart';
 import 'package:elite_academy/features/splash/presentation/views/splash_view.dart';
 
-class EliteAcademyApp extends StatelessWidget {
+class EliteAcademyApp extends StatefulWidget {
   const EliteAcademyApp({super.key});
 
   @override
+  State<EliteAcademyApp> createState() => _EliteAcademyAppState();
+}
+
+class _EliteAcademyAppState extends State<EliteAcademyApp> {
+  final GlobalKey<ScaffoldMessengerState> _scaffoldMessengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+
+  @override
   Widget build(BuildContext context) {
-    return Consumer<ThemeViewModel>(
-      builder: (context, themeViewModel, _) {
+    return BlocBuilder<ThemeCubit, ThemeState>(
+      builder: (context, themeState) {
         return MaterialApp(
           title: 'Elite Academy',
           debugShowCheckedModeBanner: false,
+          scaffoldMessengerKey: _scaffoldMessengerKey,
           theme: ThemeApp.lightTheme,
           darkTheme: ThemeApp.darkTheme,
-          themeMode: themeViewModel.themeMode,
+          themeMode: themeState.themeMode,
           localizationsDelegates: context.localizationDelegates,
           supportedLocales: context.supportedLocales,
           locale: context.locale,
           onGenerateRoute: AppRoutes.onGenerateRoute,
           builder: (context, child) {
             AppSizes.init(context);
-            return SizedBox.expand(child: child);
+            return ScreenProtectionScope(
+              scaffoldMessengerKey: _scaffoldMessengerKey,
+              child: SizedBox.expand(child: child),
+            );
           },
+          // Splash is the first Flutter UI — security runs after first frame.
           home: Builder(
             builder: (context) {
               return SplashView(
-                onFinished: () {
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute<void>(
-                      builder: (languageContext) => SelectLanguageView(
-                        onContinueSuccess: () {
-                          Navigator.of(languageContext).push(
-                            MaterialPageRoute<void>(
-                              builder: (onboardingContext) => OnboardingView(
-                                onFinished: () {
-                                  Navigator.of(onboardingContext)
-                                      .pushAndRemoveUntil(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => const LoginView(),
-                                    ),
-                                    (_) => false,
-                                  );
-                                },
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  );
-                },
+                onFinished: () => AppStartupNavigator.openInitial(context),
               );
             },
           ),

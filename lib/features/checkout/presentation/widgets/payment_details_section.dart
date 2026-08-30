@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -115,9 +116,9 @@ class PaymentDetailsSection extends StatelessWidget {
               children: [
                 CopyableInfoRow(
                   label: context.tr('order_summary_bank_name'),
-                  value: context.tr(payment.bankNameKey),
+                  value: context.displayText(payment.bankNameKey),
                   onCopy: () =>
-                      _copy(context, context.tr(payment.bankNameKey)),
+                      _copy(context, context.displayText(payment.bankNameKey)),
                 ),
                 SizedBox(height: AppSizes.h14),
                 CopyableInfoRow(
@@ -128,9 +129,9 @@ class PaymentDetailsSection extends StatelessWidget {
                 SizedBox(height: AppSizes.h14),
                 CopyableInfoRow(
                   label: context.tr('order_summary_beneficiary'),
-                  value: context.tr(payment.beneficiaryKey),
+                  value: context.displayText(payment.beneficiaryKey),
                   onCopy: () =>
-                      _copy(context, context.tr(payment.beneficiaryKey)),
+                      _copy(context, context.displayText(payment.beneficiaryKey)),
                 ),
                 SizedBox(height: AppSizes.h14),
                 InfoNoteBubble(
@@ -217,7 +218,7 @@ class _PaymentMethodChip extends StatelessWidget {
               ],
               Flexible(
                 child: Text(
-                  context.tr(labelKey),
+                  context.displayText(labelKey),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: StylesManager.subtitleRegular(

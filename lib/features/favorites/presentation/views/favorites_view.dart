@@ -1,9 +1,14 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/error/failure_message.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
-import 'package:elite_academy/features/favorites/presentation/view_models/favorites_view_model.dart';
+import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
+import 'package:elite_academy/features/favorites/domain/usecases/get_favorites_usecase.dart';
+import 'package:elite_academy/features/favorites/domain/usecases/remove_favorite_usecase.dart';
+import 'package:elite_academy/features/favorites/presentation/cubits/favorites_cubit.dart';
 import 'package:elite_academy/features/favorites/presentation/widgets/favorites_empty_state.dart';
 import 'package:elite_academy/features/home/presentation/widgets/course_cards_grid.dart';
 import 'package:elite_academy/features/home/presentation/widgets/home_search_field.dart';
@@ -15,8 +20,11 @@ class FavoritesView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => FavoritesViewModel(),
+    return BlocProvider(
+      create: (_) => FavoritesCubit(
+        getFavoritesUseCase: context.read<GetFavoritesUseCase>(),
+        removeFavoriteUseCase: context.read<RemoveFavoriteUseCase>(),
+      )..load(),
       child: const _FavoritesBody(),
     );
   }
@@ -27,49 +35,83 @@ class _FavoritesBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<FavoritesViewModel>();
-    final query = vm.query.trim().toLowerCase();
-    final courses = query.isEmpty
-        ? vm.courses
-        : vm.courses
-            .where(
-              (course) =>
-                  context.tr(course.titleKey).toLowerCase().contains(query),
-            )
-            .toList();
+    final cubit = context.read<FavoritesCubit>();
 
-    return FeatureSheetScaffold(
-      title: 'favorites_title'.tr(),
-      backStyle: FeatureBackStyle.navy,
-      body: Column(
-        children: [
-          Padding(
-            padding: EdgeInsetsDirectional.only(
-              start: AppSizes.p16,
-              end: AppSizes.p16,
-              top: AppSizes.h16,
-              bottom: AppSizes.h8,
-            ),
-            child: HomeSearchField(onChanged: vm.updateQuery),
-          ),
-          Expanded(
-            child: vm.isEmpty
-                ? const FavoritesEmptyState()
-                : CourseCardsGrid(
-                    courses: courses,
-                    shrinkWrap: false,
-                    physics: const AlwaysScrollableScrollPhysics(),
+    return BlocBuilder<FavoritesCubit, FavoritesState>(
+      builder: (context, state) {
+        return FeatureSheetScaffold(
+          title: 'favorites_title'.tr(),
+          backStyle: FeatureBackStyle.navy,
+          body: switch (state) {
+            FavoritesLoading() || FavoritesInitial() => Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: AppSizes.p16,
+                  end: AppSizes.p16,
+                  top: AppSizes.h16,
+                ),
+                child: const CourseCardsGridShimmer(
+                  itemCount: 6,
+                  shrinkWrap: false,
+                  physics: AlwaysScrollableScrollPhysics(),
+                ),
+              ),
+            FavoritesError(:final failure) => Center(
+                child: TextButton.icon(
+                  onPressed: cubit.load,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(failureMessage(failure)),
+                ),
+              ),
+            FavoritesEmpty() => const FavoritesEmptyState(),
+            FavoritesLoaded() => Column(
+                children: [
+                  Padding(
                     padding: EdgeInsetsDirectional.only(
                       start: AppSizes.p16,
                       end: AppSizes.p16,
-                      top: AppSizes.h8,
-                      bottom: AppSizes.h24,
+                      top: AppSizes.h16,
+                      bottom: AppSizes.h8,
                     ),
-                    onFavoriteTap: vm.toggleFavorite,
+                    child: HomeSearchField(onChanged: cubit.updateQuery),
                   ),
-          ),
-        ],
-      ),
+                  Expanded(
+                    child: Builder(
+                      builder: (context) {
+                        final query = state.query.trim().toLowerCase();
+                        final courses = query.isEmpty
+                            ? state.courses
+                            : state.courses
+                                .where(
+                                  (course) => context
+                                      .displayText(course.titleKey)
+                                      .toLowerCase()
+                                      .contains(query),
+                                )
+                                .toList();
+
+                        return state.isEmpty
+                            ? const FavoritesEmptyState()
+                            : CourseCardsGrid(
+                                courses: courses,
+                                shrinkWrap: false,
+                                physics:
+                                    const AlwaysScrollableScrollPhysics(),
+                                padding: EdgeInsetsDirectional.only(
+                                  start: AppSizes.p16,
+                                  end: AppSizes.p16,
+                                  top: AppSizes.h8,
+                                  bottom: AppSizes.h24,
+                                ),
+                                onFavoriteTap: cubit.toggleFavorite,
+                              );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+          },
+        );
+      },
     );
   }
 }

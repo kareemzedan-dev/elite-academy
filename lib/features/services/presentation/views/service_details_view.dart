@@ -1,10 +1,12 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
+import 'package:elite_academy/core/widgets/app_remote_image.dart';
 import 'package:elite_academy/features/services/domain/entities/service_item.dart';
 import 'package:elite_academy/features/services/presentation/views/service_request_view.dart';
 import 'package:elite_academy/features/services/presentation/widgets/service_shared_widgets.dart';
@@ -17,6 +19,10 @@ class ServiceDetailsView extends StatelessWidget {
   final ServiceItem service;
 
   void _openRequest(BuildContext context) {
+    debugPrint(
+      '[OrderFlow] Buy clicked → navigation only '
+      '(serviceId=${service.id})',
+    );
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ServiceRequestView(service: service),
@@ -30,12 +36,12 @@ class ServiceDetailsView extends StatelessWidget {
     final price = service.startingPrice;
 
     return FeatureSheetScaffold(
-      title: context.tr(service.titleKey),
+      title: context.displayText(service.titleKey),
       backStyle: FeatureBackStyle.navy,
       footer: price != null && !service.isQuote
           ? ServicePriceFooter(
               price: price,
-              buttonLabel: context.tr(service.detailsCtaKey),
+              buttonLabel: context.displayText(service.detailsCtaKey),
               onPressed: () => _openRequest(context),
             )
           : SafeArea(
@@ -48,7 +54,7 @@ class ServiceDetailsView extends StatelessWidget {
                   top: AppSizes.h8,
                 ),
                 child: PrimaryButton(
-                  label: context.tr(service.detailsCtaKey),
+                  label: context.displayText(service.detailsCtaKey),
                   onPressed: () => _openRequest(context),
                 ),
               ),
@@ -65,16 +71,15 @@ class ServiceDetailsView extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppSizes.r20),
             child: AspectRatio(
               aspectRatio: 1.35,
-              child: Image.asset(
-                service.imageAsset,
+              child: AppRemoteImage(
+                src: service.imageAsset,
                 fit: BoxFit.contain,
-                matchTextDirection: false,
               ),
             ),
           ),
           SizedBox(height: AppSizes.h16),
           Text(
-            context.tr(service.descriptionKey),
+            context.displayText(service.descriptionKey),
             textAlign: TextAlign.center,
             style: StylesManager.subtitleRegular(colors.subtitle).copyWith(
               fontSize: AppSizes.sp13,

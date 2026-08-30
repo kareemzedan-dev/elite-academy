@@ -1,35 +1,64 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/auth/auth_prompt_reason.dart';
+import 'package:elite_academy/core/auth/auth_required_action.dart';
+import 'package:elite_academy/core/error/failure_message.dart';
+import 'package:elite_academy/core/error/failures.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
+import 'package:elite_academy/core/network/token_storage.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
+import 'package:elite_academy/core/utils/app_share.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
+import 'package:elite_academy/core/widgets/app_remote_image.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
+import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
+import 'package:elite_academy/features/catalog/domain/usecases/get_course_by_id_usecase.dart';
+import 'package:elite_academy/features/catalog/domain/usecases/get_course_reviews_usecase.dart';
 import 'package:elite_academy/features/checkout/domain/entities/order_summary_data.dart';
 import 'package:elite_academy/features/checkout/presentation/views/order_summary_view.dart';
 import 'package:elite_academy/features/course_details/domain/entities/course_details_data.dart';
-import 'package:elite_academy/features/course_details/presentation/view_models/course_details_view_model.dart';
+import 'package:elite_academy/features/course_details/presentation/cubits/course_details_cubit.dart';
 import 'package:elite_academy/features/course_details/presentation/widgets/course_about_tab.dart';
 import 'package:elite_academy/features/course_details/presentation/widgets/course_content_tab.dart';
 import 'package:elite_academy/features/course_details/presentation/widgets/course_info_widgets.dart';
 import 'package:elite_academy/features/course_details/presentation/widgets/course_reviews_tab.dart';
 import 'package:elite_academy/features/course_details/presentation/widgets/course_segmented_tabs.dart';
+import 'package:elite_academy/features/favorites/domain/usecases/add_favorite_usecase.dart';
+import 'package:elite_academy/features/favorites/domain/usecases/get_favorites_usecase.dart';
+import 'package:elite_academy/features/favorites/domain/usecases/remove_favorite_usecase.dart';
 
 class CourseDetailsView extends StatelessWidget {
-  const CourseDetailsView({super.key, this.data});
+  const CourseDetailsView({
+    super.key,
+    this.courseId,
+    this.data,
+  });
 
   static const String routeName = '/course-details';
 
+  final String? courseId;
   final CourseDetailsData? data;
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => CourseDetailsViewModel(data: data),
+    return BlocProvider(
+      create: (_) => CourseDetailsCubit(
+        getCourseByIdUseCase: context.read<GetCourseByIdUseCase>(),
+        getCourseReviewsUseCase: context.read<GetCourseReviewsUseCase>(),
+        getFavoritesUseCase: context.read<GetFavoritesUseCase>(),
+        addFavoriteUseCase: context.read<AddFavoriteUseCase>(),
+        removeFavoriteUseCase: context.read<RemoveFavoriteUseCase>(),
+        tokenStorage: context.read<TokenStorage>(),
+        courseId: courseId ?? '',
+        initialData: data,
+      ),
       child: const _CourseDetailsBody(),
     );
   }
@@ -40,99 +69,184 @@ class _CourseDetailsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<CourseDetailsViewModel>();
-    final data = vm.data;
     final colors = context.appColors;
 
-    return FeatureSheetScaffold(
-      title: context.tr('course_details_page_title'),
-      backStyle: FeatureBackStyle.navy,
-      footer: SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsetsDirectional.only(
-            start: AppSizes.p16,
-            end: AppSizes.p16,
-            bottom: AppSizes.h12,
-            top: AppSizes.h8,
-          ),
-          child: PrimaryButton(
-            label: context.tr('course_details_subscribe'),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => OrderSummaryView(
-                    data: OrderSummaryData.fromCourse(data),
+    return BlocBuilder<CourseDetailsCubit, CourseDetailsState>(
+      builder: (context, state) {
+        final cubit = context.read<CourseDetailsCubit>();
+
+        return FeatureSheetScaffold(
+          title: context.tr('course_details_page_title'),
+          backStyle: FeatureBackStyle.navy,
+          footer: state.status == CourseDetailsStatus.loaded && state.data != null
+              ? SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(
+                      start: AppSizes.p16,
+                      end: AppSizes.p16,
+                      bottom: AppSizes.h12,
+                      top: AppSizes.h8,
+                    ),
+                    child: PrimaryButton(
+                      label: context.tr('course_details_subscribe'),
+                      onPressed: () {
+                        debugPrint(
+                          '[OrderFlow] Buy clicked → navigation only '
+                          '(courseId=${cubit.courseId})',
+                        );
+                        AuthRequiredAction.run(
+                          context,
+                          reason: AuthPromptReason.enroll,
+                          onAuthenticated: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => OrderSummaryView(
+                                  data: OrderSummaryData.fromCourse(
+                                    state.data!,
+                                    courseId: cubit.courseId,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                )
+              : null,
+          body: switch (state.status) {
+            CourseDetailsStatus.loading ||
+            CourseDetailsStatus.initial =>
+              const CourseDetailsShimmer(),
+            CourseDetailsStatus.error => Center(
+                child: TextButton.icon(
+                  onPressed: cubit.load,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(
+                    failureMessage(
+                      state.failure ?? const UnknownFailure(),
+                    ),
                   ),
                 ),
-              );
-            },
-          ),
-        ),
+              ),
+            CourseDetailsStatus.empty => Center(
+                child: Text(
+                  context.tr('error_not_found'),
+                  style: StylesManager.subtitleRegular(colors.subtitle),
+                ),
+              ),
+            CourseDetailsStatus.loaded => _LoadedBody(
+                data: state.data!,
+                state: state,
+                cubit: cubit,
+              ),
+          },
+        );
+      },
+    );
+  }
+}
+
+class _LoadedBody extends StatelessWidget {
+  const _LoadedBody({
+    required this.data,
+    required this.state,
+    required this.cubit,
+  });
+
+  final CourseDetailsData data;
+  final CourseDetailsState state;
+  final CourseDetailsCubit cubit;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+
+    return ListView(
+      padding: EdgeInsetsDirectional.only(
+        start: AppSizes.p16,
+        end: AppSizes.p16,
+        top: AppSizes.h16,
+        bottom: AppSizes.h8,
       ),
-      body: ListView(
-        padding: EdgeInsetsDirectional.only(
-          start: AppSizes.p16,
-          end: AppSizes.p16,
-          top: AppSizes.h16,
-          bottom: AppSizes.h8,
+      children: [
+        _CourseHeroImage(
+          imageAsset: data.imageAsset,
+          titleHint: data.titleKey,
+          categoryId: data.categoryId,
+          fallbackSeed: data.courseId,
+          isFavorite: state.isFavorite,
+          onShare: () {
+            AppShare.shareCourse(
+              title: context.displayText(data.titleKey),
+              courseId: data.courseId ?? cubit.courseId,
+            );
+          },
+          onFavorite: () {
+            AuthRequiredAction.run(
+              context,
+              reason: AuthPromptReason.favorites,
+              onAuthenticated: cubit.toggleFavorite,
+            );
+          },
         ),
-        children: [
-          _CourseHeroImage(
-            imageAsset: data.imageAsset,
-            isFavorite: vm.isFavorite,
-            onFavorite: vm.toggleFavorite,
+        SizedBox(height: AppSizes.h14),
+        Text(
+          // API titles are plain strings; .tr() returns them unchanged.
+          context.displayText(data.titleKey),
+          style: StylesManager.languageLabel(colors.onSurface).copyWith(
+            fontSize: AppSizes.sp18,
+            fontWeight: FontWeight.w800,
+            height: 1.3,
           ),
-          SizedBox(height: AppSizes.h14),
-          Text(
-            context.tr(data.titleKey),
-            style: StylesManager.languageLabel(colors.onSurface).copyWith(
-              fontSize: AppSizes.sp18,
-              fontWeight: FontWeight.w800,
-              height: 1.3,
+        ),
+        SizedBox(height: AppSizes.h10),
+        Row(
+          children: [
+            CoursePriceRow(price: data.price),
+            const Spacer(),
+            AppAssetIcon(
+              AssetsManager.starIcon,
+              size: AppSizes.sp14,
+              color: ColorsManager.accent,
             ),
-          ),
-          SizedBox(height: AppSizes.h10),
-          Row(
-            children: [
-              CoursePriceRow(price: data.price),
-              const Spacer(),
-              AppAssetIcon(
-                AssetsManager.starIcon,
-                size: AppSizes.sp14,
-                color: ColorsManager.accent,
-              ),
-              SizedBox(width: AppSizes.p4),
-              Text(
-                '${data.rating.toStringAsFixed(1)} / ${data.reviewsScore.toStringAsFixed(1)}',
-                style: StylesManager.subtitleRegular(colors.subtitle)
-                    .copyWith(fontSize: AppSizes.sp12),
-              ),
-            ],
-          ),
-          SizedBox(height: AppSizes.h14),
+            SizedBox(width: AppSizes.p4),
+            Text(
+              '${data.rating.toStringAsFixed(1)} / ${data.reviewsScore.toStringAsFixed(1)}',
+              style: StylesManager.subtitleRegular(colors.subtitle)
+                  .copyWith(fontSize: AppSizes.sp12),
+            ),
+          ],
+        ),
+        SizedBox(height: AppSizes.h14),
+        if (data.instructorNameKey.trim().isNotEmpty ||
+            data.instructorTitleKey.trim().isNotEmpty ||
+            data.instructorAvatar.trim().isNotEmpty) ...[
           InstructorCard(
             nameKey: data.instructorNameKey,
             titleKey: data.instructorTitleKey,
             avatarAsset: data.instructorAvatar,
           ),
           SizedBox(height: AppSizes.h16),
-          CourseSegmentedTabs(
-            selected: vm.tab,
-            onChanged: vm.selectTab,
-          ),
-          SizedBox(height: AppSizes.h14),
-          switch (vm.tab) {
-            CourseDetailsTab.about => CourseAboutTab(data: data),
-            CourseDetailsTab.content => CourseContentTab(
-                sections: data.sections,
-                isExpanded: vm.isSectionExpanded,
-                onToggle: vm.toggleSection,
-              ),
-            CourseDetailsTab.reviews => CourseReviewsTab(data: data),
-          },
-        ],
-      ),
+        ] else
+          SizedBox(height: AppSizes.h16),
+        CourseSegmentedTabs(
+          selected: state.tab,
+          onChanged: cubit.selectTab,
+        ),
+        SizedBox(height: AppSizes.h14),
+        switch (state.tab) {
+          CourseDetailsTab.about => CourseAboutTab(data: data),
+          CourseDetailsTab.content => CourseContentTab(
+              sections: data.sections,
+              isExpanded: state.isSectionExpanded,
+              onToggle: cubit.toggleSection,
+            ),
+          CourseDetailsTab.reviews => CourseReviewsTab(data: data),
+        },
+      ],
     );
   }
 }
@@ -142,11 +256,19 @@ class _CourseHeroImage extends StatelessWidget {
     required this.imageAsset,
     required this.isFavorite,
     required this.onFavorite,
+    required this.onShare,
+    this.titleHint,
+    this.categoryId,
+    this.fallbackSeed,
   });
 
   final String imageAsset;
   final bool isFavorite;
   final VoidCallback onFavorite;
+  final VoidCallback onShare;
+  final String? titleHint;
+  final String? categoryId;
+  final String? fallbackSeed;
 
   @override
   Widget build(BuildContext context) {
@@ -157,12 +279,14 @@ class _CourseHeroImage extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(
-              imageAsset,
+            AppRemoteImage(
+              src: imageAsset,
               fit: BoxFit.cover,
               matchTextDirection: false,
+              titleHint: titleHint,
+              categoryId: categoryId,
+              fallbackSeed: fallbackSeed,
             ),
-            // Reference: share + heart on the physical top-left.
             Positioned(
               top: AppSizes.p10,
               left: AppSizes.p10,
@@ -170,7 +294,7 @@ class _CourseHeroImage extends StatelessWidget {
                 children: [
                   _CircleAction(
                     asset: AssetsManager.shareIcon,
-                    onTap: () {},
+                    onTap: onShare,
                   ),
                   SizedBox(width: AppSizes.p8),
                   _CircleAction(

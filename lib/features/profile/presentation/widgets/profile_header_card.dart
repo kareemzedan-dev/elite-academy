@@ -1,11 +1,12 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
+import 'package:elite_academy/core/widgets/user_avatar.dart';
 import 'package:elite_academy/features/profile/domain/entities/profile_user.dart';
 
 class ProfileHeaderCard extends StatelessWidget {
@@ -56,14 +57,10 @@ class ProfileHeaderCard extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: ColorsManager.white,
               ),
-              child: ClipOval(
-                child: Image.asset(
-                  user.avatarAsset,
-                  width: avatarSize,
-                  height: avatarSize,
-                  fit: BoxFit.cover,
-                  matchTextDirection: false,
-                ),
+              child: UserAvatar(
+                name: user.nameKey,
+                imageUrl: user.avatarSrc,
+                size: avatarSize - AppSizes.w(4),
               ),
             ),
           ),
@@ -73,7 +70,7 @@ class ProfileHeaderCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  user.nameKey.tr(),
+                  user.nameKey.trOrRaw(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: StylesManager.languageLabel(colors.onSurface).copyWith(
@@ -83,7 +80,7 @@ class ProfileHeaderCard extends StatelessWidget {
                 ),
                 SizedBox(height: AppSizes.h4),
                 Text(
-                  user.emailKey.tr(),
+                  user.emailKey.trOrRaw(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: StylesManager.subtitleRegular(

@@ -1,11 +1,13 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
+import 'package:elite_academy/core/widgets/app_remote_image.dart';
 import 'package:elite_academy/features/checkout/domain/entities/order_summary_data.dart';
 
 class OrderCourseCard extends StatelessWidget {
@@ -29,12 +31,13 @@ class OrderCourseCard extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(AppSizes.r12),
-            child: Image.asset(
-              data.imageAsset,
+            child: AppRemoteImage(
+              src: data.imageAsset,
               width: AppSizes.w(96),
               height: AppSizes.h(72),
               fit: BoxFit.cover,
-              matchTextDirection: false,
+              titleHint: data.titleKey,
+              fallbackSeed: data.courseId ?? data.orderId ?? data.titleKey,
             ),
           ),
           SizedBox(width: AppSizes.p12),
@@ -51,7 +54,7 @@ class OrderCourseCard extends StatelessWidget {
                       ),
                       SizedBox(height: AppSizes.h6),
                       Text(
-                        context.tr(data.titleKey),
+                        context.displayText(data.titleKey),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: StylesManager.languageLabel(colors.onSurface)
@@ -90,7 +93,7 @@ class OrderCourseCard extends StatelessWidget {
                       ),
                       SizedBox(height: AppSizes.h6),
                       Text(
-                        context.tr(data.titleKey),
+                        context.displayText(data.titleKey),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: StylesManager.languageLabel(colors.onSurface)

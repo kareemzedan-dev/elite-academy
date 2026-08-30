@@ -1,10 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/app_icon.dart';
+import 'package:elite_academy/core/widgets/app_remote_image.dart';
 import 'package:elite_academy/features/home/domain/entities/continue_course.dart';
 
 class ContinueLearningCard extends StatelessWidget {
@@ -49,12 +51,14 @@ class ContinueLearningCard extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(AppSizes.r12),
-                child: Image.asset(
-                  course.imageAsset,
+                child: AppRemoteImage(
+                  src: course.imageAsset,
                   width: AppSizes.w(78),
                   height: AppSizes.w(78),
                   fit: BoxFit.cover,
                   matchTextDirection: false,
+                  titleHint: course.titleKey,
+                  fallbackSeed: course.enrollmentId,
                 ),
               ),
               SizedBox(width: AppSizes.p12),
@@ -63,7 +67,7 @@ class ContinueLearningCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      course.titleKey.tr(),
+                      course.titleKey.trOrRaw(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: StylesManager.languageLabel(colors.onSurface)
@@ -71,12 +75,13 @@ class ContinueLearningCard extends StatelessWidget {
                     ),
                     SizedBox(height: AppSizes.h4),
                     Text(
-                      course.instructorKey.tr(),
+                      course.instructorKey.trOrRaw(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: StylesManager.subtitleRegular(_instructorGold)
                           .copyWith(fontSize: AppSizes.sp12),
                     ),
+
                     SizedBox(height: AppSizes.h12),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(AppSizes.rFull),

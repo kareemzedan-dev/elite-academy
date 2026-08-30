@@ -6,7 +6,7 @@ import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
-import 'package:elite_academy/features/assignment/presentation/view_models/assignment_view_model.dart';
+import 'package:elite_academy/features/assignment/domain/entities/assignment_models.dart';
 
 class AssignmentSubmissionCard extends StatelessWidget {
   const AssignmentSubmissionCard({

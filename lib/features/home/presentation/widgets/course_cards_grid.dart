@@ -42,6 +42,7 @@ class CourseCardsGrid extends StatelessWidget {
       itemBuilder: (context, index) {
         final course = courses[index];
         return CourseGridCard(
+          key: ValueKey<String>(course.id ?? 'course-$index'),
           course: course,
           onFavoriteTap: onFavoriteTap == null
               ? null
@@ -53,7 +54,7 @@ class CourseCardsGrid extends StatelessWidget {
             }
             Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => const CourseDetailsView(),
+                builder: (_) => CourseDetailsView(courseId: course.id),
               ),
             );
           },

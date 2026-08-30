@@ -1,17 +1,19 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
+import 'package:elite_academy/core/widgets/app_remote_image.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/core/widgets/secondary_button.dart';
 import 'package:elite_academy/core/widgets/sheet_drag_handle.dart';
 import 'package:elite_academy/features/course_home/domain/entities/course_home_data.dart';
-import 'package:elite_academy/features/course_home/presentation/view_models/course_rating_view_model.dart';
+import 'package:elite_academy/features/course_home/presentation/cubits/course_rating_cubit.dart';
 
 class CourseRatingSheet extends StatelessWidget {
   const CourseRatingSheet({
@@ -45,8 +47,8 @@ class CourseRatingSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => CourseRatingViewModel(
+    return BlocProvider(
+      create: (_) => CourseRatingCubit(
         initialRating: initialRating > 0 ? initialRating : 1,
       ),
       child: _CourseRatingBody(
@@ -69,7 +71,8 @@ class _CourseRatingBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final vm = context.watch<CourseRatingViewModel>();
+    final cubit = context.watch<CourseRatingCubit>();
+    final state = cubit.state;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
@@ -125,11 +128,11 @@ class _CourseRatingBody extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(5, (index) {
                     final starValue = index + 1.0;
-                    final selected = vm.rating >= starValue;
+                    final selected = state.rating >= starValue;
                     return Padding(
                       padding: EdgeInsets.symmetric(horizontal: AppSizes.p4),
                       child: InkWell(
-                        onTap: () => vm.setRating(starValue),
+                        onTap: () => cubit.setRating(starValue),
                         borderRadius: BorderRadius.circular(AppSizes.rFull),
                         child: AppAssetIcon(
                           AssetsManager.starIcon,
@@ -146,7 +149,7 @@ class _CourseRatingBody extends StatelessWidget {
                 TextField(
                   minLines: 3,
                   maxLines: 5,
-                  onChanged: vm.setComment,
+                  onChanged: cubit.setComment,
                   style: StylesManager.subtitleRegular(colors.onSurface)
                       .copyWith(fontSize: AppSizes.sp13),
                   decoration: InputDecoration(
@@ -188,9 +191,9 @@ class _CourseRatingBody extends StatelessWidget {
                     Expanded(
                       child: PrimaryButton(
                         label: context.tr('course_rating_submit'),
-                        onPressed: vm.canSubmit
+                        onPressed: state.canSubmit
                             ? () {
-                                onSubmitted(vm.rating);
+                                onSubmitted(state.rating);
                                 Navigator.of(context).pop();
                               }
                             : null,
@@ -234,12 +237,14 @@ class _CourseSummaryCard extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(AppSizes.r12),
-            child: Image.asset(
-              data.imageAsset,
+            child: AppRemoteImage(
+              src: data.imageAsset,
               width: AppSizes.w(72),
               height: AppSizes.h(56),
               fit: BoxFit.cover,
               matchTextDirection: false,
+              titleHint: data.titleKey,
+              fallbackSeed: data.titleKey,
             ),
           ),
           SizedBox(width: AppSizes.p12),
@@ -270,7 +275,7 @@ class _CourseSummaryCard extends StatelessWidget {
                 ),
                 SizedBox(height: AppSizes.h6),
                 Text(
-                  context.tr(data.titleKey),
+                  context.displayText(data.titleKey),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: StylesManager.languageLabel(colors.onSurface).copyWith(

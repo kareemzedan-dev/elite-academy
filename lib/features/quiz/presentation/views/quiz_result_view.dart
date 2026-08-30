@@ -1,6 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -10,7 +10,7 @@ import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/core/widgets/score_ring.dart';
 import 'package:elite_academy/core/widgets/secondary_button.dart';
-import 'package:elite_academy/features/quiz/presentation/view_models/quiz_view_model.dart';
+import 'package:elite_academy/features/quiz/presentation/cubits/quiz_cubit.dart';
 import 'package:elite_academy/features/quiz/presentation/views/course_completion_view.dart';
 import 'package:elite_academy/features/quiz/presentation/views/quiz_review_view.dart';
 import 'package:elite_academy/features/quiz/presentation/widgets/quiz_shared_widgets.dart';
@@ -24,7 +24,8 @@ class QuizResultView extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isDark = context.isDarkMode;
-    final vm = context.watch<QuizViewModel>();
+    final cubit = context.watch<QuizCubit>();
+    final state = cubit.state;
 
     return FeatureSheetScaffold(
       title: context.tr('quiz_result_title'),
@@ -46,8 +47,8 @@ class QuizResultView extends StatelessWidget {
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => ChangeNotifierProvider.value(
-                        value: vm,
+                      builder: (_) => BlocProvider.value(
+                        value: cubit,
                         child: const QuizReviewView(),
                       ),
                     ),
@@ -108,7 +109,7 @@ class QuizResultView extends StatelessWidget {
                     children: [
                       Text(
                         context.tr(
-                          vm.passed
+                          state.passed
                               ? 'quiz_passed_title'
                               : 'quiz_failed_title',
                         ),
@@ -122,12 +123,12 @@ class QuizResultView extends StatelessWidget {
                       SizedBox(height: AppSizes.h8),
                       Text(
                         context.tr(
-                          vm.passed
+                          state.passed
                               ? 'quiz_passed_body'
                               : 'quiz_failed_body',
                           args: [
-                            '${vm.scorePercent}',
-                            '${vm.data.passingScorePercent}',
+                            '${state.scorePercent}',
+                            '${state.data.passingScorePercent}',
                           ],
                         ),
                         style: StylesManager.subtitleRegular(colors.subtitle)
@@ -141,8 +142,8 @@ class QuizResultView extends StatelessWidget {
                 ),
                 SizedBox(width: AppSizes.p12),
                 ScoreRing(
-                  progress: vm.scorePercent / 100,
-                  label: '${vm.scorePercent}%',
+                  progress: state.scorePercent / 100,
+                  label: '${state.scorePercent}%',
                   size: AppSizes.w(64),
                   trackColor: colors.divider,
                   labelColor: colors.onSurface,
@@ -159,7 +160,7 @@ class QuizResultView extends StatelessWidget {
                   iconBg: const Color(0xFFE8F8EF),
                   iconColor: ColorsManager.success,
                   labelKey: 'quiz_stat_correct',
-                  value: '${vm.correctCount} / ${vm.totalQuestions}',
+                  value: '${state.correctCount} / ${state.totalQuestions}',
                 ),
               ),
               SizedBox(width: AppSizes.p8),
@@ -169,7 +170,7 @@ class QuizResultView extends StatelessWidget {
                   iconBg: const Color(0xFFFDECEC),
                   iconColor: ColorsManager.error,
                   labelKey: 'quiz_stat_incorrect',
-                  value: '${vm.incorrectCount} / ${vm.totalQuestions}',
+                  value: '${state.incorrectCount} / ${state.totalQuestions}',
                 ),
               ),
               SizedBox(width: AppSizes.p8),
@@ -179,7 +180,7 @@ class QuizResultView extends StatelessWidget {
                   iconBg: const Color(0xFFFFF1E6),
                   iconColor: const Color(0xFFE8A05A),
                   labelKey: 'quiz_stat_time',
-                  value: context.tr(vm.timeSpentKey),
+                  value: context.tr(state.timeSpentKey),
                 ),
               ),
             ],

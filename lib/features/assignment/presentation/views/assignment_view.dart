@@ -2,7 +2,9 @@ import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/error/failure_message.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -12,30 +14,38 @@ import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/core/widgets/score_ring.dart';
 import 'package:elite_academy/core/widgets/secondary_button.dart';
-import 'package:elite_academy/features/assignment/domain/assignment_demo_data.dart';
-import 'package:elite_academy/features/assignment/presentation/view_models/assignment_view_model.dart';
+import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
+import 'package:elite_academy/features/assignment/domain/entities/assignment_models.dart'
+    show AssignmentStatus;
+import 'package:elite_academy/features/assignment/domain/usecases/get_assignment_usecase.dart';
+import 'package:elite_academy/features/assignment/domain/usecases/submit_assignment_usecase.dart';
+import 'package:elite_academy/features/assignment/presentation/cubits/assignment_cubit.dart';
 import 'package:elite_academy/features/assignment/presentation/widgets/assignment_sections.dart';
 
 class AssignmentView extends StatelessWidget {
   const AssignmentView({
     super.key,
+    this.assignmentId,
     this.initialStatus = AssignmentStatus.upload,
   });
 
   static const String routeName = '/assignment';
 
+  final String? assignmentId;
   final AssignmentStatus initialStatus;
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => AssignmentViewModel(
-        data: AssignmentDemoData.demo,
-        initialStatus: initialStatus,
-        initialFile: initialStatus == AssignmentStatus.upload
-            ? null
-            : const AssignmentFile(name: 'حل_التمارين.pdf'),
-      ),
+    final id = assignmentId ??
+        (ModalRoute.of(context)?.settings.arguments as String?) ??
+        '';
+
+    return BlocProvider(
+      create: (_) => AssignmentCubit(
+        getAssignmentUseCase: context.read<GetAssignmentUseCase>(),
+        submitAssignmentUseCase: context.read<SubmitAssignmentUseCase>(),
+        assignmentId: id,
+      )..load(),
       child: const _AssignmentBody(),
     );
   }
@@ -46,14 +56,51 @@ class _AssignmentBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<AssignmentViewModel>();
+    final cubit = context.watch<AssignmentCubit>();
+    final state = cubit.state;
 
-    if (vm.status == AssignmentStatus.graded) {
+    if (state.isLoading) {
+      return const FeatureSheetScaffold(
+        title: '',
+        backStyle: FeatureBackStyle.navy,
+        body: DetailPageShimmer(),
+      );
+    }
+
+    if (state.hasError || state.data == null) {
+      return FeatureSheetScaffold(
+        title: context.tr('assignment_section_title'),
+        backStyle: FeatureBackStyle.navy,
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(AppSizes.p24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  state.failure != null
+                      ? failureMessage(state.failure!)
+                      : context.tr('error_unknown'),
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: AppSizes.h12),
+                TextButton(
+                  onPressed: cubit.load,
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (state.status == AssignmentStatus.graded) {
       return const _AssignmentGradedBody();
     }
 
     return FeatureSheetScaffold(
-      title: context.tr(vm.data.sectionTitleKey),
+      title: context.displayText(state.data!.sectionTitleKey),
       backStyle: FeatureBackStyle.navy,
       footer: SafeArea(
         top: false,
@@ -64,14 +111,16 @@ class _AssignmentBody extends StatelessWidget {
             bottom: AppSizes.h16,
             top: AppSizes.h8,
           ),
-          child: vm.status == AssignmentStatus.upload
+          child: state.status == AssignmentStatus.upload
               ? PrimaryButton(
                   label: context.tr('assignment_submit'),
-                  onPressed: vm.canSubmit ? vm.submit : null,
+                  isLoading:
+                      state.loadStatus == AssignmentLoadStatus.submitting,
+                  onPressed: state.canSubmit ? cubit.submit : null,
                 )
               : SecondaryButton(
                   label: context.tr('assignment_replace_file'),
-                  onPressed: vm.startReplace,
+                  onPressed: cubit.startReplace,
                 ),
         ),
       ),
@@ -83,17 +132,17 @@ class _AssignmentBody extends StatelessWidget {
           bottom: AppSizes.h16,
         ),
         children: [
-          AssignmentDetailsHeader(data: vm.data),
+          AssignmentDetailsHeader(data: state.data!),
           SizedBox(height: AppSizes.h20),
-          if (vm.status == AssignmentStatus.upload)
+          if (state.status == AssignmentStatus.upload)
             AssignmentUploadSection(
-              file: vm.file,
-              onPick: vm.pickDemoFile,
+              file: state.file,
+              onPick: cubit.pickFile,
             )
-          else if (vm.file != null)
+          else if (state.file != null)
             AssignmentSubmittedSection(
-              file: vm.file!,
-              onOpenResult: vm.openGradedResult,
+              file: state.file!,
+              onOpenResult: cubit.openGradedResult,
             ),
         ],
       ),
@@ -108,8 +157,11 @@ class _AssignmentGradedBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isDark = context.isDarkMode;
-    final vm = context.watch<AssignmentViewModel>();
+    final cubit = context.watch<AssignmentCubit>();
+    final state = cubit.state;
+    final data = state.data!;
     final isRtl = Directionality.of(context) == ui.TextDirection.rtl;
+    final notes = data.teacherNotesKey;
 
     return FeatureSheetScaffold(
       title: context.tr('assignment_result_title'),
@@ -179,8 +231,8 @@ class _AssignmentGradedBody extends StatelessWidget {
                         context.tr(
                           'assignment_graded_body',
                           args: [
-                            '${vm.data.scorePercent}',
-                            '${vm.data.passingPercent}',
+                            '${data.scorePercent}',
+                            '${data.passingPercent}',
                           ],
                         ),
                         style: StylesManager.subtitleRegular(colors.subtitle)
@@ -194,8 +246,8 @@ class _AssignmentGradedBody extends StatelessWidget {
                 ),
                 SizedBox(width: AppSizes.p12),
                 ScoreRing(
-                  progress: vm.data.scorePercent / 100,
-                  label: '${vm.data.scorePercent}%',
+                  progress: data.scorePercent / 100,
+                  label: '${data.scorePercent}%',
                   size: AppSizes.w(64),
                   trackColor: colors.divider,
                   labelColor: ColorsManager.otpActiveBorder,
@@ -203,42 +255,44 @@ class _AssignmentGradedBody extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(height: AppSizes.h14),
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(AppSizes.p14),
-            decoration: BoxDecoration(
-              color: isDark ? colors.surface : ColorsManager.white,
-              borderRadius: BorderRadius.circular(AppSizes.r16),
-              boxShadow: [
-                BoxShadow(
-                  color: ColorsManager.black.withValues(alpha: 0.05),
-                  blurRadius: AppSizes.w(10),
-                  offset: Offset(0, AppSizes.h(2)),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.tr('assignment_teacher_notes_label'),
-                  style: StylesManager.subtitleRegular(colors.subtitle)
-                      .copyWith(fontSize: AppSizes.sp12),
-                ),
-                SizedBox(height: AppSizes.h8),
-                Text(
-                  context.tr(vm.data.teacherNotesKey!),
-                  textAlign: isRtl ? TextAlign.right : TextAlign.left,
-                  style: StylesManager.subtitleRegular(colors.onSurface)
-                      .copyWith(
-                    fontSize: AppSizes.sp13,
-                    height: 1.5,
+          if (notes != null && notes.isNotEmpty) ...[
+            SizedBox(height: AppSizes.h14),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(AppSizes.p14),
+              decoration: BoxDecoration(
+                color: isDark ? colors.surface : ColorsManager.white,
+                borderRadius: BorderRadius.circular(AppSizes.r16),
+                boxShadow: [
+                  BoxShadow(
+                    color: ColorsManager.black.withValues(alpha: 0.05),
+                    blurRadius: AppSizes.w(10),
+                    offset: Offset(0, AppSizes.h(2)),
                   ),
-                ),
-              ],
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.tr('assignment_teacher_notes_label'),
+                    style: StylesManager.subtitleRegular(colors.subtitle)
+                        .copyWith(fontSize: AppSizes.sp12),
+                  ),
+                  SizedBox(height: AppSizes.h8),
+                  Text(
+                    notes.contains('_') ? context.displayText(notes) : notes,
+                    textAlign: isRtl ? TextAlign.right : TextAlign.left,
+                    style: StylesManager.subtitleRegular(colors.onSurface)
+                        .copyWith(
+                      fontSize: AppSizes.sp13,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

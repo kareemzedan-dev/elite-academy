@@ -1,0 +1,16 @@
+HTTP/1.1 200 OK
+access-control-allow-origin: *
+Content-Type: application/json; charset=utf-8
+Date: Tue, 18 Aug 2026 11:01:53 GMT
+etag: W/"3c-Y2ChGf4PGpNvtnd8v48CLk3+zng"
+Server: railway-hikari
+x-powered-by: Express
+x-railway-request-id: YeaiVUXQTku1pDFU0-QtfA
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 99
+x-ratelimit-reset: 60
+Content-Length: 60
+x-hikari-trace: cdg1.8vsn
+x-railway-edge: cdg1
+Connection: keep-alive
+

@@ -6,6 +6,13 @@ class LocaleService {
 
   static const String prefsKey = 'app_locale';
 
+  /// True once the user has confirmed a language on the selection screen.
+  static Future<bool> isLanguageSelected() async {
+    final prefs = await SharedPreferences.getInstance();
+    final code = prefs.getString(prefsKey);
+    return code != null && code.isNotEmpty;
+  }
+
   static Future<Locale?> loadSavedLocale() async {
     final prefs = await SharedPreferences.getInstance();
     final code = prefs.getString(prefsKey);

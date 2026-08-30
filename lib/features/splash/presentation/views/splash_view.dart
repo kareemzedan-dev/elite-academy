@@ -3,13 +3,17 @@ import 'dart:ui' as ui;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/security/app_startup_security.dart';
+import 'package:elite_academy/core/security/device_security_service.dart';
+import 'package:elite_academy/core/security/virtual_device_blocked_view.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
-import 'package:elite_academy/features/splash/presentation/view_models/splash_view_model.dart';
+import 'package:elite_academy/features/splash/presentation/cubits/splash_cubit.dart';
+import 'package:elite_academy/features/splash/presentation/cubits/splash_state.dart';
 
 class SplashView extends StatelessWidget {
   const SplashView({super.key, this.onFinished});
@@ -20,8 +24,8 @@ class SplashView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => SplashViewModel(onFinished: onFinished),
+    return BlocProvider(
+      create: (_) => SplashCubit(onFinished: onFinished),
       child: const _SplashBody(),
     );
   }
@@ -41,23 +45,56 @@ class _SplashBodyState extends State<_SplashBody>
   static const Duration _loadDuration = Duration(milliseconds: 2800);
 
   late final AnimationController _controller;
+  Future<void>? _securityFuture;
+  bool _finishing = false;
 
   @override
   void initState() {
     super.initState();
+    // Paint Splash first, then run security on the next frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _securityFuture = AppStartupSecurity.ensureInitialized();
+    });
+
     _controller = AnimationController(vsync: this, duration: _loadDuration)
       ..addListener(_onTick)
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted) {
-          context.read<SplashViewModel>().complete();
+          _onSplashAnimationCompleted();
         }
       })
       ..forward();
   }
 
+  Future<void> _onSplashAnimationCompleted() async {
+    if (_finishing) return;
+    _finishing = true;
+
+    try {
+      await (_securityFuture ?? AppStartupSecurity.ensureInitialized());
+    } catch (error, stack) {
+      debugPrint('[Splash] security init error: $error\n$stack');
+    }
+
+    if (!mounted) return;
+
+    if (DeviceSecurityService.instance.isVirtualDevice) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => const VirtualDeviceBlockedView(),
+        ),
+        (_) => false,
+      );
+      return;
+    }
+
+    context.read<SplashCubit>().complete();
+  }
+
   void _onTick() {
     if (!mounted) return;
-    context.read<SplashViewModel>().updateProgress(
+    context.read<SplashCubit>().updateProgress(
           Curves.easeInOut.transform(_controller.value),
         );
   }
@@ -73,7 +110,6 @@ class _SplashBodyState extends State<_SplashBody>
   @override
   Widget build(BuildContext context) {
     AppSizes.init(context);
-    final vm = context.watch<SplashViewModel>();
     final logoWidth = AppSizes.w(340);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -118,10 +154,14 @@ class _SplashBodyState extends State<_SplashBody>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _SplashProgress(
-                        progress: vm.progress,
-                        percent: vm.progressPercent,
-                        gold: _progressGold,
+                      BlocBuilder<SplashCubit, SplashState>(
+                        builder: (context, state) {
+                          return _SplashProgress(
+                            progress: state.progress,
+                            percent: state.progressPercent,
+                            gold: _progressGold,
+                          );
+                        },
                       ),
                       SizedBox(height: AppSizes.h24),
                       const _DevelopedByChip(),
@@ -191,21 +231,20 @@ class _SplashProgress extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(
-          textDirection: ui.TextDirection.ltr,
           children: [
-            Text(
-              '$percent%',
-              style: StylesManager.subtitleRegular(ColorsManager.white).copyWith(
-                fontSize: AppSizes.sp12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const Spacer(),
             Text(
               'splash_loading'.tr(),
               style: StylesManager.subtitleRegular(ColorsManager.white).copyWith(
                 fontSize: AppSizes.sp12,
                 fontWeight: FontWeight.w500,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '$percent%',
+              style: StylesManager.subtitleRegular(ColorsManager.white).copyWith(
+                fontSize: AppSizes.sp12,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
@@ -224,22 +263,20 @@ class _SplashProgress extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              // Fill right → left.
-              return Stack(
-                children: [
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: constraints.maxWidth * clamped,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: gold,
-                        borderRadius: BorderRadius.circular(AppSizes.rFull),
-                      ),
+              // Grow from reading start: left in LTR, right in RTL.
+              final fillWidth = constraints.maxWidth * clamped;
+              return Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SizedBox(
+                  width: fillWidth,
+                  height: double.infinity,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: gold,
+                      borderRadius: BorderRadius.circular(AppSizes.rFull),
                     ),
                   ),
-                ],
+                ),
               );
             },
           ),
@@ -257,7 +294,6 @@ class _DevelopedByChip extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: AppSizes.p16,
-         
       ),
       decoration: BoxDecoration(
         color: const Color(0xFF121820).withValues(alpha: 0.72),
@@ -269,11 +305,9 @@ class _DevelopedByChip extends StatelessWidget {
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
-     
         children: [
           Text(
             'profile_developed_by'.tr(),
-            textDirection: ui.TextDirection.rtl,
             style: StylesManager.subtitleRegular(ColorsManager.white).copyWith(
               fontSize: AppSizes.sp12,
               fontWeight: FontWeight.bold,

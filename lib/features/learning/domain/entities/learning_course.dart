@@ -14,7 +14,8 @@ enum LearningCourseStatus { inProgress, completed }
 
 class LearningCourse {
   const LearningCourse({
-    required this.id,
+    required this.enrollmentId,
+    required this.courseId,
     required this.titleKey,
     required this.imageAsset,
     required this.rating,
@@ -25,7 +26,12 @@ class LearningCourse {
     this.isFavorite = false,
   });
 
-  final String id;
+  /// Backend enrollment `_id` — required to open Course Home / detail.
+  final String enrollmentId;
+
+  /// Backend course `_id` — used for favorites and course-scoped APIs.
+  final String courseId;
+
   final String titleKey;
   final String imageAsset;
   final double rating;
@@ -36,4 +42,8 @@ class LearningCourse {
   final bool isFavorite;
 
   bool get isCompleted => status == LearningCourseStatus.completed;
+
+  /// Prefer enrollment id for seeds/keys; fall back to course id.
+  String get id =>
+      enrollmentId.isNotEmpty ? enrollmentId : courseId;
 }

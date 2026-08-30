@@ -13,7 +13,7 @@ import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/core/widgets/secondary_button.dart';
 import 'package:elite_academy/features/certificate/presentation/views/certificate_view.dart';
 import 'package:elite_academy/features/certificate/presentation/widgets/rating_thanks_sheet.dart';
-import 'package:elite_academy/features/course_home/domain/course_home_demo_data.dart';
+import 'package:elite_academy/features/course_home/domain/entities/course_home_data.dart';
 import 'package:elite_academy/features/course_home/presentation/widgets/course_rating_sheet.dart';
 
 class CourseCompletionView extends StatelessWidget {
@@ -99,7 +99,20 @@ class CourseCompletionView extends StatelessWidget {
                   onPressed: () {
                     CourseRatingSheet.show(
                       context,
-                      data: CourseHomeDemoData.demo,
+                      data: const CourseHomeData(
+                        titleKey: '',
+                        imageAsset: '',
+                        progress: 1,
+                        completedLessons: 0,
+                        totalLessons: 0,
+                        aboutKey: '',
+                        rating: 0,
+                        userRating: 0,
+                        lecturesCount: 0,
+                        hoursCount: 0,
+                        stats: [],
+                        sections: [],
+                      ),
                       initialRating: 0,
                       onSubmitted: (_) {
                         WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/error/failure_message.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/navigation/app_routes.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -9,8 +10,12 @@ import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/core/widgets/secondary_button.dart';
+import 'package:elite_academy/features/authentication/domain/usecases/guest_session_usecase.dart';
+import 'package:elite_academy/features/authentication/domain/usecases/login_usecase.dart';
 import 'package:elite_academy/features/authentication/domain/validators/auth_validators.dart';
-import 'package:elite_academy/features/authentication/presentation/view_models/login_view_model.dart';
+import 'package:elite_academy/features/authentication/presentation/cubits/login_cubit.dart';
+import 'package:elite_academy/features/authentication/presentation/cubits/login_state.dart';
+import 'package:elite_academy/features/authentication/presentation/cubits/session_cubit.dart';
 import 'package:elite_academy/features/authentication/presentation/widgets/app_password_field.dart';
 import 'package:elite_academy/features/authentication/presentation/widgets/app_text_field.dart';
 import 'package:elite_academy/features/authentication/presentation/widgets/auth_checkbox_tile.dart';
@@ -19,149 +24,200 @@ import 'package:elite_academy/features/authentication/presentation/widgets/auth_
 import 'package:elite_academy/features/authentication/presentation/widgets/auth_section_divider.dart';
 
 class LoginView extends StatelessWidget {
-  const LoginView({super.key});
+  const LoginView({
+    super.key,
+    this.asGate = false,
+  });
+
+  /// When true, successful login pops with `true` (auth prompt flow).
+  final bool asGate;
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => LoginViewModel(),
-      child: const _LoginBody(),
+    return BlocProvider(
+      create: (context) => LoginCubit(
+        loginUseCase: context.read<LoginUseCase>(),
+      ),
+      child: _LoginBody(asGate: asGate),
     );
   }
 }
 
 class _LoginBody extends StatelessWidget {
-  const _LoginBody();
+  const _LoginBody({required this.asGate});
+
+  final bool asGate;
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<LoginViewModel>();
+    final cubit = context.read<LoginCubit>();
     final colors = context.appColors;
 
-    return AuthScaffold(
-      body: Form(
-        key: vm.formKey,
-        child: Column(
-          children: [
-            const AuthLogo(),
-            SizedBox(height: AppSizes.h20),
-            Text(
-              'login_welcome_title'.tr(),
-              textAlign: TextAlign.center,
-              style: StylesManager.titleBold(colors.onSurface),
-            ),
-            SizedBox(height: AppSizes.h10),
-            Text(
-              'login_welcome_subtitle'.tr(),
-              textAlign: TextAlign.center,
-              style: StylesManager.subtitleRegular(colors.subtitle),
-            ),
-            SizedBox(height: AppSizes.h20),
-            const AuthSectionDivider(),
-            SizedBox(height: AppSizes.h20),
-            AppTextField(
-              controller: vm.emailController,
-              hintText: 'hint_email'.tr(),
-              showRequiredAsterisk: true,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-              validator: AuthValidators.email,
-              autofillHints: const [AutofillHints.email],
-              // End side = visual left in RTL (matches Arabic reference).
-              suffixIcon: AppAssetIcon.field(
-                AssetsManager.emailIcon,
-                color: colors.onSurface,
+    return BlocListener<LoginCubit, LoginState>(
+      listenWhen: (prev, next) =>
+          prev.status != next.status && next.status == AuthStatus.error,
+      listener: (context, state) {
+        final message = state.failure == null
+            ? null
+            : failureMessage(state.failure!);
+        if (message == null) return;
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+      },
+      child: AuthScaffold(
+        body: Form(
+          key: cubit.formKey,
+          child: Column(
+            children: [
+              const AuthLogo(),
+              SizedBox(height: AppSizes.h20),
+              Text(
+                'login_welcome_title'.tr(),
+                textAlign: TextAlign.center,
+                style: StylesManager.titleBold(colors.onSurface),
               ),
-            ),
-            SizedBox(height: AppSizes.h14),
-            AppPasswordField(
-              controller: vm.passwordController,
-              hintText: 'hint_password'.tr(),
-              validator: AuthValidators.password,
-              textInputAction: TextInputAction.done,
-            ),
-            SizedBox(height: AppSizes.h14),
-            Row(
-              children: [
-                AuthCheckboxTile(
-                  label: 'remember_me'.tr(),
-                  value: vm.rememberMe,
-                  onChanged: vm.toggleRememberMe,
+              SizedBox(height: AppSizes.h10),
+              Text(
+                'login_welcome_subtitle'.tr(),
+                textAlign: TextAlign.center,
+                style: StylesManager.subtitleRegular(colors.subtitle),
+              ),
+              SizedBox(height: AppSizes.h20),
+              const AuthSectionDivider(),
+              SizedBox(height: AppSizes.h20),
+              AppTextField(
+                controller: cubit.emailController,
+                hintText: 'hint_email'.tr(),
+                showRequiredAsterisk: true,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                validator: AuthValidators.email,
+                autofillHints: const [AutofillHints.email],
+                suffixIcon: AppAssetIcon.field(
+                  AssetsManager.emailIcon,
+                  color: colors.onSurface,
                 ),
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton(
-                      onPressed: () {
-                        Navigator.of(context)
-                            .pushNamed(AppRoutes.forgotPassword);
-                      },
-                      child: Text(
-                        'forgot_password_link'.tr(),
-                        style: StylesManager.subtitleRegular(colors.onSurface)
-                            .copyWith(
-                          fontWeight: FontWeight.w600,
-                          fontSize: AppSizes.sp13,
+              ),
+              SizedBox(height: AppSizes.h14),
+              AppPasswordField(
+                controller: cubit.passwordController,
+                hintText: 'hint_password'.tr(),
+                validator: AuthValidators.password,
+                textInputAction: TextInputAction.done,
+              ),
+              SizedBox(height: AppSizes.h14),
+              Row(
+                children: [
+                  BlocBuilder<LoginCubit, LoginState>(
+                    buildWhen: (p, n) => p.rememberMe != n.rememberMe,
+                    builder: (context, state) {
+                      return AuthCheckboxTile(
+                        label: 'remember_me'.tr(),
+                        value: state.rememberMe,
+                        onChanged: cubit.toggleRememberMe,
+                      );
+                    },
+                  ),
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton(
+                        onPressed: () {
+                          Navigator.of(context)
+                              .pushNamed(AppRoutes.forgotPassword);
+                        },
+                        child: Text(
+                          'forgot_password_link'.tr(),
+                          style:
+                              StylesManager.subtitleRegular(colors.onSurface)
+                                  .copyWith(
+                            fontWeight: FontWeight.w600,
+                            fontSize: AppSizes.sp13,
+                          ),
                         ),
                       ),
                     ),
                   ),
+                ],
+              ),
+              SizedBox(height: AppSizes.h20),
+              BlocBuilder<LoginCubit, LoginState>(
+                buildWhen: (p, n) => p.status != n.status,
+                builder: (context, state) {
+                  return PrimaryButton(
+                    label: 'login_button'.tr(),
+                    isLoading: state.isLoading,
+                    onPressed: () async {
+                      final ok = await cubit.submit();
+                      if (!context.mounted || !ok) return;
+                      final session = context.read<LoginCubit>().state;
+                      await context.read<SessionCubit>().applyAuthenticatedUser(
+                            session.user,
+                          );
+                      if (!context.mounted) return;
+                      if (asGate) {
+                        Navigator.of(context).pop(true);
+                        return;
+                      }
+                      Navigator.of(context).pushNamedAndRemoveUntil(
+                        AppRoutes.home,
+                        (_) => false,
+                      );
+                    },
+                  );
+                },
+              ),
+              SizedBox(height: AppSizes.h14),
+              if (!asGate)
+                SecondaryButton(
+                  onPressed: () {
+                    Navigator.of(context).pushNamed(AppRoutes.register);
+                  },
+                  child: Text.rich(
+                    TextSpan(
+                      style: StylesManager.subtitleRegular(colors.onSurface),
+                      children: [
+                        TextSpan(text: '${'no_account_prompt'.tr()} '),
+                        TextSpan(
+                          text: 'create_account'.tr(),
+                          style: StylesManager.subtitleRegular(colors.onSurface)
+                              .copyWith(
+                            fontWeight: FontWeight.w700,
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                      ],
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              if (!asGate) ...[
+                SizedBox(height: AppSizes.h16),
+                TextButton(
+                  onPressed: () async {
+                    final guest = context.read<GuestSessionUseCase>();
+                    await guest();
+                    if (!context.mounted) return;
+                    context.read<SessionCubit>().setGuest();
+                    Navigator.of(context).pushNamedAndRemoveUntil(
+                      AppRoutes.home,
+                      (_) => false,
+                    );
+                  },
+                  child: Text(
+                    'continue_as_guest'.tr(),
+                    style: StylesManager.subtitleRegular(colors.onSurface)
+                        .copyWith(
+                      decoration: TextDecoration.underline,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ],
-            ),
-            SizedBox(height: AppSizes.h20),
-            PrimaryButton(
-              label: 'login_button'.tr(),
-              isLoading: vm.isLoading,
-              onPressed: () async {
-                final ok = await vm.submit();
-                if (!context.mounted || !ok) return;
-                Navigator.of(context).pushNamedAndRemoveUntil(
-                  AppRoutes.home,
-                  (_) => false,
-                );
-              },
-            ),
-            SizedBox(height: AppSizes.h14),
-            SecondaryButton(
-              onPressed: () {
-                Navigator.of(context).pushNamed(AppRoutes.register);
-              },
-              child: Text.rich(
-                TextSpan(
-                  style: StylesManager.subtitleRegular(colors.onSurface),
-                  children: [
-                    TextSpan(text: '${'no_account_prompt'.tr()} '),
-                    TextSpan(
-                      text: 'create_account'.tr(),
-                      style: StylesManager.subtitleRegular(colors.onSurface)
-                          .copyWith(
-                        fontWeight: FontWeight.w700,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                  ],
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            SizedBox(height: AppSizes.h16),
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pushNamedAndRemoveUntil(
-                  AppRoutes.home,
-                  (_) => false,
-                );
-              },
-              child: Text(
-                'continue_as_guest'.tr(),
-                style: StylesManager.subtitleRegular(colors.onSurface).copyWith(
-                  decoration: TextDecoration.underline,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -14,8 +15,9 @@ class LegalDocumentView extends StatelessWidget {
     required this.titleKey,
     required this.bannerTextKey,
     required this.bannerAsset,
-    required this.sections,
+    this.sections = const [],
     this.introKey,
+    this.content,
   });
 
   final String titleKey;
@@ -23,6 +25,8 @@ class LegalDocumentView extends StatelessWidget {
   final String bannerAsset;
   final List<LegalSection> sections;
   final String? introKey;
+  /// Raw API body content (HTML/text). When set, shown instead of [sections].
+  final String? content;
 
   @override
   Widget build(BuildContext context) {
@@ -76,24 +80,33 @@ class LegalDocumentView extends StatelessWidget {
             ),
           ],
           SizedBox(height: AppSizes.h20),
-          for (final section in sections) ...[
+          if (content != null && content!.isNotEmpty)
             Text(
-              section.titleKey.tr(),
-              style: StylesManager.languageLabel(colors.onSurface).copyWith(
-                fontSize: AppSizes.sp15,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            SizedBox(height: AppSizes.h8),
-            Text(
-              section.bodyKey.tr(),
+              content!,
               style: StylesManager.subtitleRegular(colors.subtitle).copyWith(
                 fontSize: AppSizes.sp13,
                 height: 1.55,
               ),
-            ),
-            SizedBox(height: AppSizes.h16),
-          ],
+            )
+          else
+            for (final section in sections) ...[
+              Text(
+                section.titleKey.trOrRaw(),
+                style: StylesManager.languageLabel(colors.onSurface).copyWith(
+                  fontSize: AppSizes.sp15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              SizedBox(height: AppSizes.h8),
+              Text(
+                section.bodyKey.trOrRaw(),
+                style: StylesManager.subtitleRegular(colors.subtitle).copyWith(
+                  fontSize: AppSizes.sp13,
+                  height: 1.55,
+                ),
+              ),
+              SizedBox(height: AppSizes.h16),
+            ],
         ],
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -9,6 +10,8 @@ import 'package:elite_academy/core/widgets/app_asset_icon.dart';
 import 'package:elite_academy/core/widgets/app_icon.dart';
 import 'package:elite_academy/features/course_details/domain/entities/course_details_data.dart';
 import 'package:elite_academy/features/course_details/presentation/views/pdf_viewer_view.dart';
+import 'package:elite_academy/features/lesson_player/domain/entities/lesson_player_nav_target.dart';
+import 'package:elite_academy/features/lesson_player/presentation/lesson_player_navigation.dart';
 
 class CourseContentTab extends StatelessWidget {
   const CourseContentTab({
@@ -22,8 +25,19 @@ class CourseContentTab extends StatelessWidget {
   final bool Function(String id) isExpanded;
   final ValueChanged<String> onToggle;
 
+  List<LessonPlayerNavTarget> get _playlist => [
+        for (final section in sections)
+          for (final lesson in section.lessons)
+            if (_canOpenLesson(lesson))
+              LessonPlayerNavTarget(
+                id: lesson.lessonId!,
+                kind: LessonPlayerNavKind.lesson,
+              ),
+      ];
+
   @override
   Widget build(BuildContext context) {
+    final playlist = _playlist;
     return Column(
       children: [
         for (var index = 0; index < sections.length; index++) ...[
@@ -33,11 +47,20 @@ class CourseContentTab extends StatelessWidget {
             section: sections[index],
             expanded: isExpanded(sections[index].id),
             onToggle: () => onToggle(sections[index].id),
+            playlist: playlist,
           ),
         ],
       ],
     );
   }
+}
+
+bool _canOpenLesson(CourseLesson lesson) {
+  if (lesson.lessonId == null || lesson.lessonId!.isEmpty) return false;
+  if (lesson.type == LessonType.pdf || lesson.type == LessonType.locked) {
+    return false;
+  }
+  return lesson.isFreeTrial || lesson.type == LessonType.video;
 }
 
 class _SectionCard extends StatelessWidget {
@@ -46,12 +69,14 @@ class _SectionCard extends StatelessWidget {
     required this.section,
     required this.expanded,
     required this.onToggle,
+    required this.playlist,
   });
 
   final int index;
   final CourseSection section;
   final bool expanded;
   final VoidCallback onToggle;
+  final List<LessonPlayerNavTarget> playlist;
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +100,7 @@ class _SectionCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '$index# ${context.tr(section.titleKey)}',
+                      '$index# ${context.displayText(section.titleKey)}',
                       style: StylesManager.languageLabel(colors.onSurface)
                           .copyWith(
                         fontSize: AppSizes.sp13,
@@ -124,7 +149,10 @@ class _SectionCard extends StatelessWidget {
                     .map(
                       (lesson) => Padding(
                         padding: EdgeInsets.only(bottom: AppSizes.h8),
-                        child: _LessonRow(lesson: lesson),
+                        child: _LessonRow(
+                          lesson: lesson,
+                          playlist: playlist,
+                        ),
                       ),
                     )
                     .toList(),
@@ -138,21 +166,52 @@ class _SectionCard extends StatelessWidget {
 }
 
 class _LessonRow extends StatelessWidget {
-  const _LessonRow({required this.lesson});
+  const _LessonRow({
+    required this.lesson,
+    required this.playlist,
+  });
 
   final CourseLesson lesson;
+  final List<LessonPlayerNavTarget> playlist;
 
   static const Color _durationGold = Color(0xFFA68A64);
+
+  VoidCallback? _onTap(BuildContext context) {
+    if (lesson.type == LessonType.pdf) {
+      return () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => PdfViewerView(
+              fileNameKey: lesson.titleKey,
+            ),
+          ),
+        );
+      };
+    }
+
+    if (_canOpenLesson(lesson)) {
+      return () {
+        openLessonPlayerNavTarget(
+          context,
+          target: LessonPlayerNavTarget(
+            id: lesson.lessonId!,
+            kind: LessonPlayerNavKind.lesson,
+          ),
+          playlist: playlist,
+          isFreeTrial: lesson.isFreeTrial,
+        );
+      };
+    }
+
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isDark = context.isDarkMode;
 
-    // RTL Row: first child = physical right, last = physical left.
-    // Video:   right play-circle · title · duration · left play-circle
-    // Locked:  right play-circle · title · duration · left lock-circle
-    // PDF:     right pdf icon    · title ·           left eye-circle
+ 
     final Widget startIcon;
     final Widget endIcon;
 
@@ -176,17 +235,7 @@ class _LessonRow extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: lesson.type == LessonType.pdf
-            ? () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => PdfViewerView(
-                      fileNameKey: lesson.titleKey,
-                    ),
-                  ),
-                );
-              }
-            : null,
+        onTap: _onTap(context),
         borderRadius: BorderRadius.circular(AppSizes.r12),
         child: Container(
           padding: EdgeInsets.symmetric(
@@ -207,7 +256,7 @@ class _LessonRow extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        context.tr(lesson.titleKey),
+                        context.displayText(lesson.titleKey),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: StylesManager.languageLabel(colors.onSurface)
@@ -217,10 +266,32 @@ class _LessonRow extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (lesson.isFreeTrial) ...[
+                      SizedBox(width: AppSizes.p6),
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: AppSizes.p6,
+                          vertical: AppSizes.p4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: ColorsManager.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(AppSizes.rFull),
+                        ),
+                        child: Text(
+                          'course_details_free_preview'.tr(),
+                          style: StylesManager.subtitleRegular(
+                            ColorsManager.primary,
+                          ).copyWith(
+                            fontSize: AppSizes.sp10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                     if (lesson.durationKey != null) ...[
                       SizedBox(width: AppSizes.p8),
                       Text(
-                        context.tr(lesson.durationKey!),
+                        context.displayText(lesson.durationKey!),
                         style: StylesManager.subtitleRegular(_durationGold)
                             .copyWith(
                           fontSize: AppSizes.sp11,

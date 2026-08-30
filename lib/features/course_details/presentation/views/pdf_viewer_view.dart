@@ -1,12 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/app_icon.dart';
-import 'package:elite_academy/features/course_details/presentation/view_models/pdf_viewer_view_model.dart';
+import 'package:elite_academy/features/course_details/presentation/cubits/pdf_viewer_cubit.dart';
 
 class PdfViewerView extends StatelessWidget {
   const PdfViewerView({
@@ -22,8 +22,8 @@ class PdfViewerView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => PdfViewerViewModel(
+    return BlocProvider(
+      create: (_) => PdfViewerCubit(
         fileNameKey: fileNameKey,
         totalPages: totalPages,
       ),
@@ -51,7 +51,8 @@ class _PdfViewerBody extends StatelessWidget {
     AppSizes.init(context);
     final colors = context.appColors;
     final isDark = context.isDarkMode;
-    final vm = context.watch<PdfViewerViewModel>();
+    final cubit = context.watch<PdfViewerCubit>();
+    final state = cubit.state;
     final pageCanvas = isDark ? colors.surface : _pageCanvasLight;
 
     return Scaffold(
@@ -73,7 +74,7 @@ class _PdfViewerBody extends StatelessWidget {
                       ),
                       Expanded(
                         child: Text(
-                          _displayTitle(context.tr(vm.fileNameKey)),
+                          _displayTitle(context.tr(state.fileNameKey)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
@@ -110,7 +111,7 @@ class _PdfViewerBody extends StatelessWidget {
                         AppSizes.p16,
                         AppSizes.h16,
                         AppSizes.p16,
-                        vm.isFullscreen ? AppSizes.h16 : AppSizes.h8,
+                        state.isFullscreen ? AppSizes.h16 : AppSizes.h8,
                       ),
                       child: DecoratedBox(
                         decoration: BoxDecoration(
@@ -132,9 +133,9 @@ class _PdfViewerBody extends StatelessWidget {
                                         width: constraints.maxWidth,
                                         height: constraints.maxHeight,
                                         child: Transform.scale(
-                                          scale: vm.zoom,
+                                          scale: state.zoom,
                                           child: Image.asset(
-                                            vm.currentPageAsset,
+                                            state.currentPageAsset,
                                             fit: BoxFit.contain,
                                             width: constraints.maxWidth,
                                             height: constraints.maxHeight,
@@ -151,17 +152,17 @@ class _PdfViewerBody extends StatelessWidget {
                               top: AppSizes.h(28),
                               right: AppSizes.p6,
                               child: _VerticalPageBadge(
-                                page: vm.pageNumber,
-                                total: vm.totalPages,
+                                page: state.pageNumber,
+                                total: state.totalPages,
                               ),
                             ),
-                            if (!vm.isFullscreen)
+                            if (!state.isFullscreen)
                               Align(
                                 alignment: Alignment.bottomCenter,
                                 child: Padding(
                                   padding:
                                       EdgeInsets.only(bottom: AppSizes.h12),
-                                  child: _PdfToolbar(vm: vm),
+                                  child: _PdfToolbar(cubit: cubit),
                                 ),
                               )
                             else
@@ -176,7 +177,7 @@ class _PdfViewerBody extends StatelessWidget {
                                     elevation: 4,
                                     child: InkWell(
                                       customBorder: const CircleBorder(),
-                                      onTap: vm.toggleFullscreen,
+                                      onTap: cubit.toggleFullscreen,
                                       child: Padding(
                                         padding: EdgeInsets.all(AppSizes.p10),
                                         child: AppIcon(
@@ -194,7 +195,7 @@ class _PdfViewerBody extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (!vm.isFullscreen) ...[
+                  if (!state.isFullscreen) ...[
                     SizedBox(
                       height: AppSizes.h(96),
                       child: ListView.separated(
@@ -202,13 +203,13 @@ class _PdfViewerBody extends StatelessWidget {
                         padding: EdgeInsets.symmetric(
                           horizontal: AppSizes.p16,
                         ),
-                        itemCount: vm.totalPages,
+                        itemCount: state.totalPages,
                         separatorBuilder: (_, _) =>
                             SizedBox(width: AppSizes.p8),
                         itemBuilder: (context, index) {
-                          final selected = index == vm.currentPage;
+                          final selected = index == state.currentPage;
                           return GestureDetector(
-                            onTap: () => vm.selectPage(index),
+                            onTap: () => cubit.selectPage(index),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 180),
                               width: AppSizes.w(64),
@@ -237,7 +238,7 @@ class _PdfViewerBody extends StatelessWidget {
                               ),
                               clipBehavior: Clip.antiAlias,
                               child: Image.asset(
-                                vm.pageAssetAt(index),
+                                state.pageAssetAt(index),
                                 fit: BoxFit.cover,
                                 matchTextDirection: false,
                               ),
@@ -296,12 +297,13 @@ class _VerticalPageBadge extends StatelessWidget {
 }
 
 class _PdfToolbar extends StatelessWidget {
-  const _PdfToolbar({required this.vm});
+  const _PdfToolbar({required this.cubit});
 
-  final PdfViewerViewModel vm;
+  final PdfViewerCubit cubit;
 
   @override
   Widget build(BuildContext context) {
+    final state = cubit.state;
     return Material(
       color: ColorsManager.primary,
       borderRadius: BorderRadius.circular(AppSizes.rFull),
@@ -314,25 +316,25 @@ class _PdfToolbar extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _ToolIcon(icon: Icons.remove_rounded, onTap: vm.zoomOut),
+            _ToolIcon(icon: Icons.remove_rounded, onTap: cubit.zoomOut),
             SizedBox(width: AppSizes.p6),
             Text(
-              '${vm.zoomPercent} %',
+              '${state.zoomPercent} %',
               style: StylesManager.subtitleRegular(ColorsManager.white)
                   .copyWith(fontSize: AppSizes.sp12),
             ),
             SizedBox(width: AppSizes.p6),
-            _ToolIcon(icon: Icons.add_rounded, onTap: vm.zoomIn),
+            _ToolIcon(icon: Icons.add_rounded, onTap: cubit.zoomIn),
             const _ToolbarDivider(),
             Text(
-              '${vm.pageNumber}/${vm.totalPages}',
+              '${state.pageNumber}/${state.totalPages}',
               style: StylesManager.subtitleRegular(ColorsManager.white)
                   .copyWith(fontSize: AppSizes.sp12),
             ),
             const _ToolbarDivider(),
             _ToolIcon(
               icon: Icons.fullscreen_rounded,
-              onTap: vm.toggleFullscreen,
+              onTap: cubit.toggleFullscreen,
             ),
           ],
         ),

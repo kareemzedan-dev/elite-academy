@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
-import 'package:elite_academy/features/onboarding/presentation/view_models/onboarding_view_model.dart';
+import 'package:elite_academy/features/onboarding/presentation/cubits/onboarding_cubit.dart';
 import 'package:elite_academy/features/onboarding/presentation/widgets/onboarding_body.dart';
 import 'package:elite_academy/features/onboarding/presentation/widgets/onboarding_page.dart';
 
@@ -26,8 +26,8 @@ class OnboardingView extends StatelessWidget {
       AppSizes.h(120),
     );
 
-    return ChangeNotifierProvider(
-      create: (_) => OnboardingViewModel(),
+    return BlocProvider(
+      create: (_) => OnboardingCubit(),
       child: Scaffold(
         backgroundColor: colors.scaffoldBackground,
         body: Stack(

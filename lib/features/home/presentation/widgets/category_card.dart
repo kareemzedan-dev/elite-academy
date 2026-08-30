@@ -6,6 +6,7 @@ import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
 import 'package:elite_academy/core/widgets/app_icon.dart';
+import 'package:elite_academy/core/widgets/app_remote_image.dart';
 import 'package:elite_academy/features/home/domain/entities/category_item.dart';
 
 class CategoryCard extends StatelessWidget {
@@ -66,20 +67,12 @@ class CategoryCard extends StatelessWidget {
                   color: item.accentColor.withValues(alpha: 0.16),
                 ),
                 alignment: Alignment.center,
-                child: item.iconAsset != null
-                    ? AppAssetIcon(
-                        item.iconAsset!,
-                        size: AppSizes.sp14,
-                      )
-                    : AppIcon(
-                        item.iconData!,
-                        size: AppSizes.sp14,
-                        color: item.accentColor,
-                      ),
+                clipBehavior: Clip.antiAlias,
+                child: _CategoryIcon(item: item),
               ),
               SizedBox(height: AppSizes.h(4)),
               Text(
-                context.tr(item.titleKey),
+                item.localizedName(context.locale),
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -103,5 +96,77 @@ class CategoryCard extends StatelessWidget {
 
     if (expand) return card;
     return SizedBox(width: width, height: height, child: card);
+  }
+}
+
+class _CategoryIcon extends StatelessWidget {
+  const _CategoryIcon({required this.item});
+
+  final CategoryItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final remote = item.iconUrl?.trim();
+    debugPrint(
+      '[CategoryIconDebug] CategoryCard id=${item.id} '
+      'iconUrl=${item.iconUrl} iconData=${item.iconData} '
+      'iconAsset=${item.iconAsset}',
+    );
+
+    if (remote != null &&
+        remote.isNotEmpty &&
+        AppRemoteImage.isUsableNetworkUrl(remote)) {
+      return Padding(
+        padding: EdgeInsets.all(AppSizes.w(5)),
+        child: Image.network(
+          remote,
+          width: AppSizes.sp14,
+          height: AppSizes.sp14,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) {
+            debugPrint(
+              '[CategoryIconDebug] Image.network ERROR id=${item.id} '
+              'url=$remote error=$error',
+            );
+            // Prefer mapped IconData when present; never blank the slot.
+            return _fallbackIcon();
+          },
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) {
+              debugPrint(
+                '[CategoryIconDebug] Image.network LOADED id=${item.id} '
+                'url=$remote',
+              );
+              return child;
+            }
+            return SizedBox(
+              width: AppSizes.sp14,
+              height: AppSizes.sp14,
+              child: CircularProgressIndicator(
+                strokeWidth: 1.5,
+                color: item.accentColor,
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    if (item.iconAsset != null && item.iconAsset!.trim().isNotEmpty) {
+      return AppAssetIcon(
+        item.iconAsset!,
+        size: AppSizes.sp14,
+      );
+    }
+
+    return _fallbackIcon();
+  }
+
+  Widget _fallbackIcon() {
+    return AppIcon(
+      item.iconData ?? Icons.school_rounded,
+      size: AppSizes.sp14,
+      color: item.accentColor,
+    );
   }
 }

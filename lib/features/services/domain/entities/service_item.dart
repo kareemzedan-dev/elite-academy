@@ -40,6 +40,7 @@ class ServiceItem {
     this.descriptionHintKey,
     this.uploadLabelKey,
     this.uploadHintTitleKey,
+    this.organizationId,
   });
 
   final String id;
@@ -61,5 +62,14 @@ class ServiceItem {
   final String? uploadLabelKey;
   final String? uploadHintTitleKey;
 
+  /// Present on organization-catalog services; absent on academy marketplace.
+  final String? organizationId;
+
   bool get isQuote => pricingType == ServicePricingType.quote;
+
+  /// Academy marketplace product flow (dashboard services screen).
+  bool get isMarketplaceService {
+    final orgId = organizationId?.trim();
+    return orgId == null || orgId.isEmpty;
+  }
 }

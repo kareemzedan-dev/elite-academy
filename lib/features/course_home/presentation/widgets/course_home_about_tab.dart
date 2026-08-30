@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -29,7 +30,7 @@ class CourseHomeAboutTab extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          context.tr(data.aboutKey),
+          context.displayText(data.aboutKey),
           style: StylesManager.subtitleRegular(colors.onSurface).copyWith(
             fontSize: AppSizes.sp13,
             height: 1.55,
@@ -95,7 +96,7 @@ class _StatCard extends StatelessWidget {
           ),
           SizedBox(height: AppSizes.h8),
           Text(
-            context.tr(stat.labelKey),
+            context.displayText(stat.labelKey),
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -104,7 +105,7 @@ class _StatCard extends StatelessWidget {
           ),
           SizedBox(height: AppSizes.h6),
           Text(
-            context.tr(stat.valueKey),
+            context.displayText(stat.valueKey),
             textAlign: TextAlign.center,
             style: StylesManager.languageLabel(colors.onSurface).copyWith(
               fontSize: AppSizes.sp13,

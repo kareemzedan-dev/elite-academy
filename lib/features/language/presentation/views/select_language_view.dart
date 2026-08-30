@@ -1,10 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/features/language/domain/entities/app_language.dart';
-import 'package:elite_academy/features/language/presentation/view_models/select_language_view_model.dart';
+import 'package:elite_academy/features/language/presentation/cubits/select_language_cubit.dart';
 import 'package:elite_academy/features/language/presentation/widgets/select_language_body.dart';
 
 class SelectLanguageView extends StatelessWidget {
@@ -19,8 +19,8 @@ class SelectLanguageView extends StatelessWidget {
   Widget build(BuildContext context) {
     AppSizes.init(context);
 
-    return ChangeNotifierProvider(
-      create: (_) => SelectLanguageViewModel(
+    return BlocProvider(
+      create: (_) => SelectLanguageCubit(
         initialLanguage: AppLanguage.fromCode(context.locale.languageCode),
       ),
       child: Scaffold(

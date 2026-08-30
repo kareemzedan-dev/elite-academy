@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/error/failure_message.dart';
 import 'package:elite_academy/core/navigation/app_routes.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -8,19 +9,36 @@ import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/info_note_bubble.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
-import 'package:elite_academy/features/checkout/presentation/view_models/upload_receipt_view_model.dart';
+import 'package:elite_academy/features/checkout/domain/entities/order_summary_data.dart';
+import 'package:elite_academy/features/checkout/presentation/cubits/upload_receipt_cubit.dart';
 import 'package:elite_academy/features/checkout/presentation/widgets/order_confirmation_sheet.dart';
 import 'package:elite_academy/features/checkout/presentation/widgets/receipt_upload_zone.dart';
+import 'package:elite_academy/features/orders/domain/usecases/create_order_usecase.dart';
+import 'package:elite_academy/features/orders/domain/usecases/upload_order_payment_receipt_usecase.dart';
 
 class UploadReceiptView extends StatelessWidget {
-  const UploadReceiptView({super.key});
+  const UploadReceiptView({
+    super.key,
+    required this.draft,
+    this.paymentMethod = PaymentMethod.bank,
+  });
 
   static const String routeName = '/upload-receipt';
 
+  /// Local checkout draft. Order is created only on final submit.
+  final OrderSummaryData draft;
+  final PaymentMethod paymentMethod;
+
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => UploadReceiptViewModel(),
+    return BlocProvider(
+      create: (_) => UploadReceiptCubit(
+        createOrderUseCase: context.read<CreateOrderUseCase>(),
+        uploadOrderPaymentReceiptUseCase:
+            context.read<UploadOrderPaymentReceiptUseCase>(),
+        draft: draft,
+        paymentMethod: paymentMethod,
+      ),
       child: const _UploadReceiptBody(),
     );
   }
@@ -30,9 +48,19 @@ class _UploadReceiptBody extends StatelessWidget {
   const _UploadReceiptBody();
 
   Future<void> _submit(BuildContext context) async {
-    final vm = context.read<UploadReceiptViewModel>();
-    final ok = await vm.submit();
-    if (!ok || !context.mounted) return;
+    final cubit = context.read<UploadReceiptCubit>();
+    if (cubit.state.isSubmitting) return;
+
+    final ok = await cubit.submit();
+    if (!ok || !context.mounted) {
+      final failure = cubit.state.failure;
+      if (failure != null && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(failureMessage(failure))),
+        );
+      }
+      return;
+    }
 
     await OrderConfirmationSheet.show(
       context,
@@ -55,7 +83,8 @@ class _UploadReceiptBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<UploadReceiptViewModel>();
+    final cubit = context.watch<UploadReceiptCubit>();
+    final state = cubit.state;
 
     return FeatureSheetScaffold(
       title: context.tr('upload_receipt_title'),
@@ -71,8 +100,8 @@ class _UploadReceiptBody extends StatelessWidget {
           ),
           child: PrimaryButton(
             label: context.tr('upload_receipt_submit'),
-            isLoading: vm.isSubmitting,
-            onPressed: vm.canSubmit ? () => _submit(context) : null,
+            isLoading: state.isSubmitting,
+            onPressed: state.canSubmit ? () => _submit(context) : null,
           ),
         ),
       ),
@@ -80,28 +109,26 @@ class _UploadReceiptBody extends StatelessWidget {
         padding: EdgeInsetsDirectional.only(
           start: AppSizes.p16,
           end: AppSizes.p16,
-          top: AppSizes.h20,
+          top: AppSizes.h16,
           bottom: AppSizes.h8,
         ),
         children: [
           ReceiptUploadZone(
-            receipt: vm.receipt,
-            onTap: vm.pickReceipt,
+            receipt: state.receipt,
+            onTap: cubit.pickReceipt,
           ),
-          if (vm.errorKey != null) ...[
-            SizedBox(height: AppSizes.h10),
+          SizedBox(height: AppSizes.h16),
+          InfoNoteBubble(
+            text: context.tr('upload_receipt_review_note'),
+          ),
+          if (state.errorKey != null) ...[
+            SizedBox(height: AppSizes.h12),
             Text(
-              context.tr(vm.errorKey!),
-              textAlign: TextAlign.center,
+              context.tr(state.errorKey!),
               style: StylesManager.subtitleRegular(ColorsManager.error)
                   .copyWith(fontSize: AppSizes.sp12),
             ),
           ],
-          SizedBox(height: AppSizes.h16),
-          InfoNoteBubble(
-            text: context.tr('upload_receipt_review_note'),
-            textAlign: TextAlign.center,
-          ),
         ],
       ),
     );

@@ -1,6 +1,7 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -8,8 +9,10 @@ import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_icon.dart';
 import 'package:elite_academy/features/course_home/domain/entities/course_home_data.dart';
+import 'package:elite_academy/features/course_home/presentation/cubits/course_home_cubit.dart';
 import 'package:elite_academy/features/assignment/presentation/views/assignment_view.dart';
-import 'package:elite_academy/features/lesson_player/presentation/views/lesson_player_view.dart';
+import 'package:elite_academy/features/lesson_player/domain/entities/lesson_player_nav_target.dart';
+import 'package:elite_academy/features/lesson_player/presentation/lesson_player_navigation.dart';
 import 'package:elite_academy/features/quiz/presentation/views/quiz_intro_view.dart';
 
 class CourseHomeSectionCard extends StatelessWidget {
@@ -18,11 +21,13 @@ class CourseHomeSectionCard extends StatelessWidget {
     required this.section,
     required this.expanded,
     required this.onToggle,
+    this.playlist = const [],
   });
 
   final CourseHomeSection section;
   final bool expanded;
   final VoidCallback onToggle;
+  final List<LessonPlayerNavTarget> playlist;
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +83,7 @@ class CourseHomeSectionCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          context.tr(section.titleKey),
+                          context.displayText(section.titleKey),
                           style: StylesManager.languageLabel(colors.onSurface)
                               .copyWith(
                             fontSize: AppSizes.sp13,
@@ -87,7 +92,7 @@ class CourseHomeSectionCard extends StatelessWidget {
                         ),
                         SizedBox(height: AppSizes.h4),
                         Text(
-                          context.tr(section.subtitleKey),
+                          context.displayText(section.subtitleKey),
                           style: StylesManager.subtitleRegular(colors.subtitle)
                               .copyWith(fontSize: AppSizes.sp11),
                         ),
@@ -116,24 +121,34 @@ class CourseHomeSectionCard extends StatelessWidget {
                     CourseHomeItemRow(
                       item: section.items[i],
                       onTap: switch (section.items[i].type) {
-                        CourseHomeItemType.lesson => () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const LessonPlayerView(),
+                        CourseHomeItemType.lesson => () async {
+                            await openLessonPlayerNavTarget(
+                              context,
+                              target: LessonPlayerNavTarget(
+                                id: section.items[i].id,
+                                kind: LessonPlayerNavKind.lesson,
                               ),
+                              playlist: playlist,
                             );
+                            if (!context.mounted) return;
+                            // Refresh backend enrollment % after lesson progress.
+                            context.read<CourseHomeCubit>().load();
                           },
                         CourseHomeItemType.quiz => () {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) => const QuizIntroView(),
+                                builder: (_) => QuizIntroView(
+                                  quizId: section.items[i].id,
+                                ),
                               ),
                             );
                           },
                         CourseHomeItemType.assignment => () {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) => const AssignmentView(),
+                                builder: (_) => AssignmentView(
+                                  assignmentId: section.items[i].id,
+                                ),
                               ),
                             );
                           },
@@ -190,7 +205,7 @@ class CourseHomeItemRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  context.tr(item.titleKey),
+                  context.displayText(item.titleKey),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: StylesManager.languageLabel(colors.onSurface).copyWith(
@@ -200,7 +215,7 @@ class CourseHomeItemRow extends StatelessWidget {
                 ),
                 SizedBox(height: AppSizes.h4),
                 Text(
-                  context.tr(item.subtitleKey),
+                  context.displayText(item.subtitleKey),
                   style: StylesManager.subtitleRegular(colors.subtitle)
                       .copyWith(fontSize: AppSizes.sp11),
                 ),

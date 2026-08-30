@@ -1,11 +1,19 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/auth/auth_prompt_reason.dart';
+import 'package:elite_academy/core/auth/auth_required_action.dart';
+import 'package:elite_academy/core/auth/session_access.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
+import 'package:elite_academy/core/widgets/user_avatar.dart';
+import 'package:elite_academy/features/authentication/presentation/cubits/session_cubit.dart';
+import 'package:elite_academy/features/authentication/presentation/cubits/session_state.dart';
 import 'package:elite_academy/features/home/presentation/views/home_view.dart';
+import 'package:elite_academy/features/home/presentation/views/shell_tab_navigator.dart';
 import 'package:elite_academy/features/learning/presentation/views/learning_view.dart';
 import 'package:elite_academy/features/orders/presentation/views/orders_view.dart';
 import 'package:elite_academy/features/profile/presentation/views/profile_view.dart';
@@ -21,6 +29,24 @@ class MainShellView extends StatefulWidget {
 class _MainShellViewState extends State<MainShellView> {
   int _index = 0;
 
+  static const _protectedTabs = <int, AuthPromptReason>{
+    1: AuthPromptReason.learning,
+    3: AuthPromptReason.orders,
+    4: AuthPromptReason.profile,
+  };
+
+  Future<void> _setTab(int index) async {
+    if (index < 0 || index == _index) return;
+
+    final reason = _protectedTabs[index];
+    if (reason != null) {
+      final ok = await AuthRequiredAction.ensure(context, reason: reason);
+      if (!ok || !mounted) return;
+    }
+
+    setState(() => _index = index);
+  }
+
   @override
   Widget build(BuildContext context) {
     AppSizes.init(context);
@@ -28,21 +54,42 @@ class _MainShellViewState extends State<MainShellView> {
     final pageBg =
         isDark ? ColorsManager.backgroundDark : ColorsManager.background;
 
-    return Scaffold(
-      backgroundColor: pageBg,
-      body: IndexedStack(
-        index: _index,
-        children: const [
-          HomeView(),
-          LearningView(),
-          ServicesView(),
-          OrdersView(),
-          ProfileView(),
-        ],
-      ),
-      bottomNavigationBar: HomeBottomNav(
-        currentIndex: _index,
-        onChanged: (value) => setState(() => _index = value),
+    return ShellTabNavigator(
+      goToTab: (index) {
+        _setTab(index);
+      },
+      child: Scaffold(
+        backgroundColor: pageBg,
+        body: BlocBuilder<SessionCubit, SessionState>(
+          buildWhen: (prev, next) =>
+              prev.canUseStudentApis != next.canUseStudentApis,
+          builder: (context, session) {
+            final student = session.canUseStudentApis;
+            // Keep guest on a public tab if session dropped student access.
+            final safeIndex =
+                (!student && _protectedTabs.containsKey(_index)) ? 0 : _index;
+            if (safeIndex != _index) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) setState(() => _index = safeIndex);
+              });
+            }
+
+            return IndexedStack(
+              index: safeIndex,
+              children: [
+                const HomeView(),
+                student ? const LearningView() : const SizedBox.shrink(),
+                const ServicesView(),
+                student ? const OrdersView() : const SizedBox.shrink(),
+                student ? const ProfileView() : const SizedBox.shrink(),
+              ],
+            );
+          },
+        ),
+        bottomNavigationBar: HomeBottomNav(
+          currentIndex: _index,
+          onChanged: _setTab,
+        ),
       ),
     );
   }
@@ -156,7 +203,6 @@ class _NavItem extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             if (isActive) ...[
-              // Cream spotlight beam (narrow at bar, wider below).
               Positioned(
                 top: AppSizes.h(3),
                 left: 0,
@@ -168,7 +214,6 @@ class _NavItem extends StatelessWidget {
                   ),
                 ),
               ),
-              // Gold bar from asset.
               Positioned(
                 top: 0,
                 left: 0,
@@ -189,10 +234,17 @@ class _NavItem extends StatelessWidget {
               children: [
                 SizedBox(height: AppSizes.h6),
                 useAvatar
-                    ? CircleAvatar(
-                        radius: AppSizes.w(11),
-                        backgroundImage:
-                            const AssetImage(AssetsManager.avatar),
+                    ? BlocBuilder<SessionCubit, SessionState>(
+                        builder: (context, session) {
+                          final name = session.displayName.isNotEmpty
+                              ? session.displayName
+                              : 'home_guest_name'.tr();
+                          return UserAvatar(
+                            name: name,
+                            imageUrl: session.avatarUrl,
+                            size: AppSizes.w(22),
+                          );
+                        },
                       )
                     : AppAssetIcon(
                         iconAsset,

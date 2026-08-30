@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -80,7 +81,7 @@ class OrderConfirmationSheet extends StatelessWidget {
             ),
             SizedBox(height: AppSizes.h20),
             Text(
-              context.tr(titleKey),
+              context.displayText(titleKey),
               textAlign: TextAlign.center,
               style: StylesManager.titleBold(colors.onSurface).copyWith(
                 fontSize: AppSizes.sp18,
@@ -88,7 +89,7 @@ class OrderConfirmationSheet extends StatelessWidget {
             ),
             SizedBox(height: AppSizes.h12),
             Text(
-              context.tr(bodyKey),
+              context.displayText(bodyKey),
               textAlign: TextAlign.center,
               style: StylesManager.subtitleRegular(colors.subtitle).copyWith(
                 fontSize: AppSizes.sp13,

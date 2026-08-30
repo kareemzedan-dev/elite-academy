@@ -12,5 +12,15 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(
+      forPlugin: "elite_academy.ScreenProtectionPlugin"
+    ) {
+      ScreenProtectionPlugin.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(
+      forPlugin: "elite_academy.DeviceSecurityPlugin"
+    ) {
+      DeviceSecurityPlugin.register(with: registrar)
+    }
   }
 }

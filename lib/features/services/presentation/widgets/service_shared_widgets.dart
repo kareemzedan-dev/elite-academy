@@ -1,11 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
-import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
+import 'package:elite_academy/core/widgets/app_remote_image.dart';
 import 'package:elite_academy/features/services/domain/entities/service_item.dart';
 
 /// Compact service summary used on request forms and order summary.
@@ -30,12 +31,11 @@ class ServiceSummaryCard extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(AppSizes.r12),
-            child: Image.asset(
-              service.imageAsset,
+            child: AppRemoteImage(
+              src: service.imageAsset,
               width: AppSizes.w(72),
               height: AppSizes.w(72),
               fit: BoxFit.cover,
-              matchTextDirection: false,
             ),
           ),
           SizedBox(width: AppSizes.p12),
@@ -51,7 +51,7 @@ class ServiceSummaryCard extends StatelessWidget {
                 ),
                 SizedBox(height: AppSizes.h6),
                 Text(
-                  context.tr(service.titleKey),
+                  context.displayText(service.titleKey),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: StylesManager.languageLabel(colors.onSurface).copyWith(
@@ -87,7 +87,7 @@ class ServiceInfoBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppSizes.r16),
       ),
       child: Text(
-        context.tr(textKey),
+        context.displayText(textKey),
         textAlign: TextAlign.center,
         style: StylesManager.subtitleRegular(colors.onSurface).copyWith(
           fontSize: AppSizes.sp13,
@@ -130,7 +130,7 @@ class ServiceDetailsTable extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    context.tr(rows[i].labelKey),
+                    context.displayText(rows[i].labelKey),
                     style: StylesManager.subtitleRegular(colors.onSurface)
                         .copyWith(
                       fontSize: AppSizes.sp13,
@@ -140,7 +140,7 @@ class ServiceDetailsTable extends StatelessWidget {
                   SizedBox(width: AppSizes.p12),
                   Expanded(
                     child: Text(
-                      context.tr(rows[i].valueKey),
+                      context.displayText(rows[i].valueKey),
                       textAlign: TextAlign.end,
                       style: StylesManager.languageLabel(colors.onSurface)
                           .copyWith(
@@ -335,7 +335,7 @@ class ServiceFormSectionHeader extends StatelessWidget {
         ],
         Expanded(
           child: Text(
-            context.tr(labelKey),
+            context.displayText(labelKey),
             style: StylesManager.languageLabel(colors.onSurface).copyWith(
               fontSize: AppSizes.sp15,
               fontWeight: FontWeight.w700,

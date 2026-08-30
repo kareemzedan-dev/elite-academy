@@ -9,6 +9,8 @@ class CertificateItem {
     required this.maxRating,
     required this.lecturesCount,
     required this.hoursCount,
+    this.pdfUrl,
+    this.grade,
   });
 
   final String id;
@@ -20,4 +22,6 @@ class CertificateItem {
   final double maxRating;
   final int lecturesCount;
   final int hoursCount;
+  final String? pdfUrl;
+  final double? grade;
 }

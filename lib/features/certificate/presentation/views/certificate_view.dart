@@ -2,16 +2,18 @@ import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
+import 'package:elite_academy/core/utils/app_share.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/core/widgets/secondary_button.dart';
-import 'package:elite_academy/features/certificate/presentation/view_models/certificate_view_model.dart';
+import 'package:elite_academy/features/certificate/presentation/cubits/certificate_cubit.dart';
 
 class CertificateView extends StatelessWidget {
   const CertificateView({super.key});
@@ -20,8 +22,8 @@ class CertificateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => CertificateViewModel(),
+    return BlocProvider(
+      create: (_) => CertificateCubit(),
       child: const _CertificateBody(),
     );
   }
@@ -33,7 +35,8 @@ class _CertificateBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final vm = context.watch<CertificateViewModel>();
+    final cubit = context.watch<CertificateCubit>();
+    final state = cubit.state;
 
     return FeatureSheetScaffold(
       title: context.tr('certificate_title'),
@@ -61,7 +64,7 @@ class _CertificateBody extends StatelessWidget {
                   );
                   return PrimaryButton(
                     label: context.tr('certificate_download_pdf'),
-                    onPressed: vm.downloadPdf,
+                    onPressed: cubit.downloadPdf,
                     leading: isRtl ? null : downloadIcon,
                     trailing: isRtl ? downloadIcon : null,
                   );
@@ -78,7 +81,12 @@ class _CertificateBody extends StatelessWidget {
                     color: colors.onSurface,
                   );
                   return SecondaryButton(
-                    onPressed: vm.shareCertificate,
+                    onPressed: () => AppShare.shareCertificate(
+                      courseTitle:
+                          context.displayText(state.courseTitleKey),
+                      pdfUrl: state.pdfUrl,
+                      certificateId: state.certificateId,
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
@@ -141,7 +149,7 @@ class _CertificateBody extends StatelessWidget {
           Text(
             context.tr(
               'certificate_body',
-              args: [context.tr(vm.courseTitleKey)],
+              args: [context.displayText(state.courseTitleKey)],
             ),
             textAlign: TextAlign.center,
             style: StylesManager.subtitleRegular(colors.subtitle).copyWith(
