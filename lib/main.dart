@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -6,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:elite_academy/app/app_guard.dart';
 import 'package:elite_academy/app/elite_academy_app.dart';
 import 'package:elite_academy/core/di/app_dependencies.dart';
 import 'package:elite_academy/core/services/locale_service.dart';
@@ -16,18 +19,31 @@ import 'package:elite_academy/features/notifications/data/services/push_notifica
 import 'package:elite_academy/features/notifications/presentation/cubits/unread_notifications_cubit.dart';
 import 'package:elite_academy/firebase_options.dart';
 
-Future<void> main() async {
+void main() {
+  runZonedGuarded(() {
+    unawaited(_startApp());
+  }, reportGuardedError);
+}
+
+Future<void> _startApp() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final imagePickerImplementation = ImagePickerPlatform.instance;
-  if (imagePickerImplementation is ImagePickerAndroid) {
-    imagePickerImplementation.useAndroidPhotoPicker = true;
-  }
+  installAppGuards();
+
   if (kReleaseMode) {
     debugPrint = (String? message, {int? wrapWidth}) {};
   }
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-  debugPrint('[NotificationDebug] FCM initialized');
+
+  try {
+    await _runEliteAcademy();
+  } catch (error, stack) {
+    reportGuardedError(error, stack);
+    runApp(BootstrapFallbackApp(onRetry: () => unawaited(_startApp())));
+  }
+}
+
+Future<void> _runEliteAcademy() async {
+  _configureAndroidPhotoPicker();
+  await _configureFirebase();
   await EasyLocalization.ensureInitialized();
 
   final themeCubit = ThemeCubit();
@@ -36,19 +52,21 @@ Future<void> main() async {
   final dependencies = await AppDependencies.create();
   final savedLocale = await LocaleService.loadSavedLocale();
 
-  // Restore session before first frame when possible (Splash is still first UI).
-  await dependencies.sessionCubit.restore();
+  try {
+    await dependencies.sessionCubit.restore();
+  } catch (error, stack) {
+    reportGuardedError(error, stack);
+  }
 
-  await AppOrientation.applyFromPlatformView();
+  try {
+    await AppOrientation.applyFromPlatformView();
+  } catch (error, stack) {
+    reportGuardedError(error, stack);
+  }
 
-  // Splash must paint immediately — device/screen security runs after first
-  // frame inside SplashView (see AppStartupSecurity).
   runApp(
     EasyLocalization(
-      supportedLocales: const [
-        Locale('ar'),
-        Locale('en'),
-      ],
+      supportedLocales: const [Locale('ar'), Locale('en')],
       path: 'assets/translations',
       fallbackLocale: const Locale('ar'),
       startLocale: savedLocale ?? const Locale('ar'),
@@ -67,4 +85,28 @@ Future<void> main() async {
       ),
     ),
   );
+}
+
+void _configureAndroidPhotoPicker() {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  try {
+    final imagePickerImplementation = ImagePickerPlatform.instance;
+    if (imagePickerImplementation is ImagePickerAndroid) {
+      imagePickerImplementation.useAndroidPhotoPicker = true;
+    }
+  } catch (error, stack) {
+    reportGuardedError(error, stack);
+  }
+}
+
+Future<void> _configureFirebase() async {
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    debugPrint('[NotificationDebug] FCM initialized');
+  } catch (error, stack) {
+    reportGuardedError(error, stack);
+  }
 }
