@@ -1,6 +1,9 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/error/failures.dart';
+import 'package:elite_academy/core/utils/mongo_id.dart';
+import 'package:elite_academy/core/utils/pull_to_refresh.dart';
 import 'package:elite_academy/features/course_home/domain/entities/course_home_data.dart';
 import 'package:elite_academy/features/course_home/domain/mappers/enrollment_to_course_home_mapper.dart';
 import 'package:elite_academy/features/learning/domain/entities/enrollment_entity.dart';
@@ -66,11 +69,13 @@ class CourseHomeCubit extends Cubit<CourseHomeState> {
     required GetEnrollmentsUseCase getEnrollmentsUseCase,
     String enrollmentId = '',
     String? courseId,
+    String? orderId,
     CourseHomeData? initialData,
   })  : _getEnrollmentDetailUseCase = getEnrollmentDetailUseCase,
         _getEnrollmentsUseCase = getEnrollmentsUseCase,
         _enrollmentId = enrollmentId.trim(),
-        _courseId = courseId?.trim(),
+        _courseId = _nullableTrim(courseId),
+        _orderId = _nullableTrim(orderId),
         super(
           initialData != null
               ? CourseHomeLoaded(
@@ -88,20 +93,44 @@ class CourseHomeCubit extends Cubit<CourseHomeState> {
   final GetEnrollmentsUseCase _getEnrollmentsUseCase;
   String _enrollmentId;
   final String? _courseId;
+  final String? _orderId;
+  bool _refreshing = false;
 
   String get enrollmentId => _enrollmentId;
 
   Future<void> load() async {
     emit(const CourseHomeLoading());
+    await _fetchEnrollment(silent: false);
+  }
+
+  Future<void> refresh() {
+    return runPullToRefresh(
+      screen: 'CourseHome',
+      isBusy: () => _refreshing,
+      setBusy: (busy) => _refreshing = busy,
+      action: () => _fetchEnrollment(silent: true),
+    );
+  }
+
+  Future<bool> _fetchEnrollment({required bool silent}) async {
+    final previous = silent && state is CourseHomeLoaded
+        ? state as CourseHomeLoaded
+        : null;
 
     final resolvedId = await _resolveEnrollmentId();
     if (resolvedId == null || resolvedId.isEmpty) {
+      if (silent) {
+        debugPrint(
+          '[PullToRefresh][CourseHome] failed: error_enrollment_missing',
+        );
+        return false;
+      }
       emit(
         const CourseHomeError(
           failure: UnknownFailure(message: 'error_enrollment_missing'),
         ),
       );
-      return;
+      return false;
     }
 
     _enrollmentId = resolvedId;
@@ -110,58 +139,79 @@ class CourseHomeCubit extends Cubit<CourseHomeState> {
     if (result.isSuccess) {
       final enrollment = result.dataOrNull;
       if (enrollment != null && !isClosed) {
-        _emitLoaded(enrollment);
+        _emitLoaded(enrollment, previous: previous);
       }
-      return;
+      return true;
     }
 
-    // Caller may have passed a courseId as enrollmentId by mistake.
     final failure = result.failureOrNull!;
-    final fallbackId = await _findEnrollmentIdByCourseId(resolvedId);
+    final fallbackId = await _findEnrollmentId(
+      courseId: _courseId ?? resolvedId,
+      orderId: _orderId,
+    );
     if (fallbackId != null &&
         fallbackId.isNotEmpty &&
         fallbackId != resolvedId) {
       _enrollmentId = fallbackId;
       final retry = await _getEnrollmentDetailUseCase(fallbackId);
-      if (isClosed) return;
-      retry.fold(
-        onFailure: (retryFailure) =>
-            emit(CourseHomeError(failure: retryFailure)),
-        onSuccess: _emitLoaded,
+      if (isClosed) return false;
+      return retry.fold(
+        onFailure: (retryFailure) {
+          if (silent) {
+            debugPrint('[PullToRefresh][CourseHome] failed: $retryFailure');
+            return false;
+          }
+          emit(CourseHomeError(failure: retryFailure));
+          return false;
+        },
+        onSuccess: (enrollment) {
+          _emitLoaded(enrollment, previous: previous);
+          return true;
+        },
       );
-      return;
     }
 
+    if (silent) {
+      debugPrint('[PullToRefresh][CourseHome] failed: $failure');
+      return false;
+    }
     if (!isClosed) emit(CourseHomeError(failure: failure));
+    return false;
   }
 
-  void _emitLoaded(EnrollmentEntity enrollment) {
+  void _emitLoaded(EnrollmentEntity enrollment, {CourseHomeLoaded? previous}) {
     final data = EnrollmentToCourseHomeMapper.map(enrollment);
     emit(
       CourseHomeLoaded(
         data: data,
-        userRating: data.userRating,
-        expandedIds: {
-          if (data.sections.isNotEmpty) data.sections.first.id,
-        },
+        tab: previous?.tab ?? CourseHomeTab.content,
+        userRating: previous?.userRating ?? data.userRating,
+        expandedIds: previous?.expandedIds ??
+            {
+              if (data.sections.isNotEmpty) data.sections.first.id,
+            },
       ),
     );
   }
 
-  /// Prefer explicit enrollment id; otherwise find it via courseId in
-  /// `GET /student/enrollments` (backend returns enrollment `_id`).
+  /// Prefer explicit enrollment id; otherwise find it via courseId / orderId
+  /// in `GET /student/enrollments` (backend returns enrollment `_id`).
   Future<String?> _resolveEnrollmentId() async {
     if (_enrollmentId.isNotEmpty) return _enrollmentId;
 
-    final byCourse = await _findEnrollmentIdByCourseId(_courseId);
-    if (byCourse != null && byCourse.isNotEmpty) return byCourse;
-
-    return null;
+    return _findEnrollmentId(courseId: _courseId, orderId: _orderId);
   }
 
-  Future<String?> _findEnrollmentIdByCourseId(String? courseId) async {
-    final normalized = courseId?.trim();
-    if (normalized == null || normalized.isEmpty) return null;
+  Future<String?> _findEnrollmentId({
+    String? courseId,
+    String? orderId,
+  }) async {
+    final course = courseId?.trim();
+    final order = orderId?.trim();
+    if ((course == null || course.isEmpty) &&
+        (order == null || order.isEmpty)) {
+      return null;
+    }
 
     final result = await _getEnrollmentsUseCase();
     return result.fold(
@@ -169,15 +219,31 @@ class CourseHomeCubit extends Cubit<CourseHomeState> {
       onSuccess: (enrollments) {
         for (final enrollment in enrollments) {
           if (enrollment.id.isEmpty) continue;
-          if (enrollment.courseId == normalized) return enrollment.id;
-          final nestedCourseId = enrollment.course?.id;
-          if (nestedCourseId != null && nestedCourseId == normalized) {
+          if (order != null &&
+              order.isNotEmpty &&
+              enrollment.orderId == order) {
             return enrollment.id;
+          }
+          if (course != null && course.isNotEmpty) {
+            final courseKey = extractMongoId(course);
+            if (extractMongoId(enrollment.courseId) == courseKey) {
+              return enrollment.id;
+            }
+            final nestedCourseId = extractMongoId(enrollment.course?.id);
+            if (nestedCourseId.isNotEmpty && nestedCourseId == courseKey) {
+              return enrollment.id;
+            }
           }
         }
         return null;
       },
     );
+  }
+
+  static String? _nullableTrim(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed;
   }
 
   void selectTab(CourseHomeTab value) {

@@ -2,8 +2,11 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
+import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
+import 'package:elite_academy/core/utils/assets_manager.dart';
+import 'package:elite_academy/core/widgets/app_asset_icon.dart';
 import 'package:elite_academy/core/widgets/user_avatar.dart';
 
 /// Price like `99.00 د.أ` with smaller decimals.
@@ -60,6 +63,7 @@ class InstructorCard extends StatelessWidget {
     required this.nameKey,
     required this.titleKey,
     required this.avatarAsset,
+    this.onChat,
   });
 
   final String nameKey;
@@ -67,6 +71,7 @@ class InstructorCard extends StatelessWidget {
 
   /// Network URL when available; empty → name initial via [UserAvatar].
   final String avatarAsset;
+  final VoidCallback? onChat;
 
   @override
   Widget build(BuildContext context) {
@@ -112,6 +117,28 @@ class InstructorCard extends StatelessWidget {
               ],
             ),
           ),
+          if (onChat != null) ...[
+            SizedBox(width: AppSizes.p8),
+            Material(
+              color: ColorsManager.primary.withValues(alpha: 0.12),
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onChat,
+                child: SizedBox(
+                  width: AppSizes.w40,
+                  height: AppSizes.w40,
+                  child: Center(
+                    child: AppAssetIcon(
+                      AssetsManager.chatIcon,
+                      size: AppSizes.sp18,
+                      color: ColorsManager.primary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

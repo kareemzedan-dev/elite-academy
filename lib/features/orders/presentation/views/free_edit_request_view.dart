@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/navigation/app_routes.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -10,6 +11,7 @@ import 'package:elite_academy/core/utils/remote_file_actions.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/features/checkout/presentation/widgets/order_confirmation_sheet.dart';
+import 'package:elite_academy/features/home/presentation/views/shell_tab_navigator.dart';
 import 'package:elite_academy/features/orders/domain/entities/order_item.dart';
 import 'package:elite_academy/features/orders/domain/usecases/create_free_edit_request_usecase.dart';
 import 'package:elite_academy/features/orders/presentation/cubits/free_edit_request_cubit.dart';
@@ -50,10 +52,12 @@ class _FreeEditRequestBody extends StatelessWidget {
       titleKey: 'order_confirmation_title',
       bodyKey: 'order_confirmation_body',
       onGoToOrders: () {
-        Navigator.of(context).popUntil((route) => route.isFirst);
+        Navigator.of(context).pop();
+        AppRoutes.openHome(context, tab: ShellTabNavigator.orders);
       },
       onContinueBrowsing: () {
-        Navigator.of(context).popUntil((route) => route.isFirst);
+        Navigator.of(context).pop();
+        AppRoutes.openHome(context);
       },
     );
   }
@@ -129,17 +133,11 @@ class _FreeEditRequestBody extends StatelessWidget {
                           ),
                   onDownload: delivery.url == null || delivery.url!.isEmpty
                       ? null
-                      : () async {
-                          final ok =
-                              await RemoteFileActions.download(delivery.url);
-                          if (!ok && context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('error_file_unavailable'.tr()),
-                              ),
-                            );
-                          }
-                        },
+                      : () => RemoteFileActions.download(
+                            context,
+                            rawUrl: delivery.url,
+                            fileName: delivery.name,
+                          ),
                 ),
                 SizedBox(height: AppSizes.h16),
                 Text(

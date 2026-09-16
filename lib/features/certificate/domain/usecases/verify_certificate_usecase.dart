@@ -7,9 +7,7 @@ class VerifyCertificateUseCase {
 
   final CertificatesRepository _repository;
 
-  Future<Result<CertificateVerificationEntity>> call(
-    String certificateNumber,
-  ) {
+  Future<Result<CertificateVerificationEntity>> call(String certificateNumber) {
     return _repository.verifyCertificate(certificateNumber);
   }
 }

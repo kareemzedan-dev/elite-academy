@@ -11,7 +11,7 @@ import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/core/widgets/score_ring.dart';
 import 'package:elite_academy/core/widgets/secondary_button.dart';
 import 'package:elite_academy/features/quiz/presentation/cubits/quiz_cubit.dart';
-import 'package:elite_academy/features/quiz/presentation/views/course_completion_view.dart';
+import 'package:elite_academy/features/quiz/presentation/quiz_navigation.dart';
 import 'package:elite_academy/features/quiz/presentation/views/quiz_review_view.dart';
 import 'package:elite_academy/features/quiz/presentation/widgets/quiz_shared_widgets.dart';
 
@@ -59,13 +59,7 @@ class QuizResultView extends StatelessWidget {
               PrimaryButton(
                 label: context.tr('quiz_continue_next_lesson'),
                 showForwardIcon: true,
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const CourseCompletionView(),
-                    ),
-                  );
-                },
+                onPressed: () => popQuizToCourse(context),
               ),
             ],
           ),
@@ -180,7 +174,7 @@ class QuizResultView extends StatelessWidget {
                   iconBg: const Color(0xFFFFF1E6),
                   iconColor: const Color(0xFFE8A05A),
                   labelKey: 'quiz_stat_time',
-                  value: context.tr(state.timeSpentKey),
+                  value: state.timeSpentDisplay,
                 ),
               ),
             ],

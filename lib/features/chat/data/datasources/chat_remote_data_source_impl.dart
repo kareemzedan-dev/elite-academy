@@ -6,6 +6,7 @@ import 'package:elite_academy/core/network/api_constants.dart';
 import 'package:elite_academy/features/chat/data/datasources/chat_remote_data_source.dart';
 import 'package:elite_academy/features/chat/data/models/chat_conversation_model.dart';
 import 'package:elite_academy/features/chat/data/models/chat_message_model.dart';
+import 'package:elite_academy/features/chat/domain/entities/chat_thread_target.dart';
 import 'package:elite_academy/features/chat/domain/repositories/chat_repository.dart';
 
 class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
@@ -14,14 +15,58 @@ class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
   final ApiClient _client;
 
   @override
-  Future<ChatConversationModel> getConversation() async {
+  Future<ChatConversationModel> getSupportConversation() async {
     final response = await _client.get(ApiConstants.studentChatConversation);
     final data = ApiClient.dataAsMap(response) ?? const <String, dynamic>{};
     return ChatConversationModel.fromJson(data);
   }
 
   @override
+  Future<ChatConversationModel> ensureInstructorConversation({
+    required String instructorId,
+    required String courseId,
+  }) async {
+    final response = await _client.post(
+      ApiConstants.studentChatInstructorConversations,
+      data: {
+        'instructorId': instructorId,
+        'courseId': courseId,
+      },
+    );
+    final data = ApiClient.dataAsMap(response) ?? const <String, dynamic>{};
+    return ChatConversationModel.fromJson(data);
+  }
+
+  @override
+  Future<ChatConversationModel> ensureServiceConversation({
+    required String orderId,
+  }) async {
+    final response = await _client.post(
+      ApiConstants.studentChatServiceConversations,
+      data: {'orderId': orderId},
+    );
+    final data = ApiClient.dataAsMap(response) ?? const <String, dynamic>{};
+    return ChatConversationModel.fromJson(data);
+  }
+
+  @override
+  Future<List<ChatConversationModel>> listInstructorConversations() async {
+    final response =
+        await _client.get(ApiConstants.studentChatInstructorConversations);
+    return _parseConversationList(response);
+  }
+
+  @override
+  Future<List<ChatConversationModel>> listServiceConversations() async {
+    final response =
+        await _client.get(ApiConstants.studentChatServiceConversations);
+    return _parseConversationList(response);
+  }
+
+  @override
   Future<ChatMessagesPageModel> getMessages({
+    required ChatConversationType type,
+    String? conversationId,
     String? cursor,
     int limit = 50,
   }) async {
@@ -31,21 +76,19 @@ class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
     }
 
     final response = await _client.get(
-      ApiConstants.studentChatMessages,
+      _messagesPath(type, conversationId),
       queryParameters: query,
     );
 
     final items = ApiClient.dataAsItems(response);
-    final list = (items.isNotEmpty
-            ? items
-            : ApiClient.dataAsList(response))
+    final list = (items.isNotEmpty ? items : ApiClient.dataAsList(response))
         .whereType<Map>()
         .map((e) => ChatMessageModel.fromJson(Map<String, dynamic>.from(e)))
         .toList();
 
     final data = ApiClient.dataAsMap(response);
     final pagination = data?['pagination'];
-    bool hasMore = false;
+    var hasMore = false;
     String? nextCursor;
     if (pagination is Map) {
       hasMore = pagination['hasMore'] == true;
@@ -66,14 +109,17 @@ class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
 
   @override
   Future<ChatMessageModel> sendMessage({
+    required ChatConversationType type,
+    String? conversationId,
     required String message,
     required String clientMessageId,
   }) async {
     debugPrint(
-      '[ChatMessage] REST send text clientMessageId=$clientMessageId',
+      '[ChatMessage] REST send text type=${type.name} '
+      'conversationId=$conversationId clientMessageId=$clientMessageId',
     );
     final response = await _client.post(
-      ApiConstants.studentChatMessages,
+      _messagesPath(type, conversationId),
       data: {
         'message': message,
         'clientMessageId': clientMessageId,
@@ -85,7 +131,7 @@ class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
 
   @override
   Future<ChatMessageModel> uploadAttachment(ChatUploadRequest request) async {
-    final path = _pathForKind(request.kind);
+    final path = _uploadPath(request);
     final fileName =
         request.fileName ?? request.filePath.split(RegExp(r'[\\/]')).last;
     final map = <String, dynamic>{
@@ -101,7 +147,8 @@ class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
     }
 
     debugPrint(
-      '[ChatUpload] kind=${request.kind.name} '
+      '[ChatUpload] kind=${request.kind.name} type=${request.type.name} '
+      'conversationId=${request.conversationId} '
       'clientMessageId=${request.clientMessageId} file=$fileName '
       'mime=${request.mimeType ?? lookupMimeType(request.filePath)}',
     );
@@ -124,10 +171,17 @@ class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
   }
 
   @override
-  Future<int> markRead({String? upToMessageId}) async {
-    debugPrint('[ChatRead] REST markRead upTo=$upToMessageId');
+  Future<int> markRead({
+    required ChatConversationType type,
+    String? conversationId,
+    String? upToMessageId,
+  }) async {
+    debugPrint(
+      '[ChatRead] REST markRead type=${type.name} '
+      'conversationId=$conversationId upTo=$upToMessageId',
+    );
     final response = await _client.patch(
-      ApiConstants.studentChatRead,
+      _readPath(type, conversationId),
       data: {
         if (upToMessageId != null && upToMessageId.isNotEmpty)
           'upToMessageId': upToMessageId,
@@ -140,7 +194,83 @@ class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
     return 0;
   }
 
-  String _pathForKind(ChatUploadKind kind) {
+  List<ChatConversationModel> _parseConversationList(
+    Response<dynamic> response,
+  ) {
+    final items = ApiClient.dataAsItems(response);
+    return (items.isNotEmpty ? items : ApiClient.dataAsList(response))
+        .whereType<Map>()
+        .map(
+          (e) => ChatConversationModel.fromJson(Map<String, dynamic>.from(e)),
+        )
+        .toList();
+  }
+
+  String _requireScopedId(ChatConversationType type, String? conversationId) {
+    final id = conversationId?.trim() ?? '';
+    if (type != ChatConversationType.support && id.isEmpty) {
+      throw ArgumentError(
+        'conversationId is required for ${type.name} chat REST calls',
+      );
+    }
+    return id;
+  }
+
+  String _messagesPath(ChatConversationType type, String? conversationId) {
+    switch (type) {
+      case ChatConversationType.support:
+        return ApiConstants.studentChatMessages;
+      case ChatConversationType.instructor:
+        return ApiConstants.studentChatInstructorMessages(
+          _requireScopedId(type, conversationId),
+        );
+      case ChatConversationType.service:
+        return ApiConstants.studentChatServiceMessages(
+          _requireScopedId(type, conversationId),
+        );
+    }
+  }
+
+  String _readPath(ChatConversationType type, String? conversationId) {
+    switch (type) {
+      case ChatConversationType.support:
+        return ApiConstants.studentChatRead;
+      case ChatConversationType.instructor:
+        return ApiConstants.studentChatInstructorRead(
+          _requireScopedId(type, conversationId),
+        );
+      case ChatConversationType.service:
+        return ApiConstants.studentChatServiceRead(
+          _requireScopedId(type, conversationId),
+        );
+    }
+  }
+
+  String _uploadPath(ChatUploadRequest request) {
+    final type = request.type;
+    final id = request.conversationId;
+    if (type == ChatConversationType.support) {
+      return _supportUploadPath(request.kind);
+    }
+    final scopedId = _requireScopedId(type, id);
+    if (request.kind == ChatUploadKind.voice) {
+      return type == ChatConversationType.instructor
+          ? ApiConstants.studentChatInstructorVoice(scopedId)
+          : ApiConstants.studentChatServiceVoice(scopedId);
+    }
+    final kind = switch (request.kind) {
+      ChatUploadKind.image => 'image',
+      ChatUploadKind.video => 'video',
+      ChatUploadKind.document => 'document',
+      ChatUploadKind.audio => 'audio',
+      ChatUploadKind.voice => 'voice',
+    };
+    return type == ChatConversationType.instructor
+        ? ApiConstants.studentChatInstructorAttachment(scopedId, kind)
+        : ApiConstants.studentChatServiceAttachment(scopedId, kind);
+  }
+
+  String _supportUploadPath(ChatUploadKind kind) {
     switch (kind) {
       case ChatUploadKind.image:
         return ApiConstants.studentChatAttachmentImage;

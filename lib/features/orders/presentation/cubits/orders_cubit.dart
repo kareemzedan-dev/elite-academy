@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/error/failures.dart';
+import 'package:elite_academy/core/utils/pull_to_refresh.dart';
 import 'package:elite_academy/features/orders/domain/entities/order_item.dart';
 import 'package:elite_academy/features/orders/domain/usecases/get_orders_usecase.dart';
 import 'package:elite_academy/features/orders/domain/usecases/reject_order_quote_usecase.dart';
@@ -73,19 +75,44 @@ class OrdersCubit extends Cubit<OrdersState> {
 
   final GetOrdersUseCase _getOrdersUseCase;
   final RejectOrderQuoteUseCase _rejectOrderQuoteUseCase;
+  bool _refreshing = false;
 
   Future<void> load() async {
     emit(state.copyWith(status: OrdersStatus.loading, clearFailure: true));
+    await _fetchOrders(silent: false);
+  }
+
+  Future<void> refresh() {
+    return runPullToRefresh(
+      screen: 'Orders',
+      isBusy: () => _refreshing,
+      setBusy: (busy) => _refreshing = busy,
+      action: () => _fetchOrders(silent: true),
+    );
+  }
+
+  Future<bool> _fetchOrders({required bool silent}) async {
     final result = await _getOrdersUseCase();
-    result.fold(
-      onFailure: (failure) => emit(state.copyWith(
-        status: OrdersStatus.error,
-        failure: failure,
-      )),
-      onSuccess: (orders) => emit(state.copyWith(
-        status: OrdersStatus.loaded,
-        orders: orders,
-      )),
+    return result.fold(
+      onFailure: (failure) {
+        if (silent) {
+          debugPrint('[PullToRefresh][Orders] failed: $failure');
+          return false;
+        }
+        emit(state.copyWith(
+          status: OrdersStatus.error,
+          failure: failure,
+        ));
+        return false;
+      },
+      onSuccess: (orders) {
+        emit(state.copyWith(
+          status: OrdersStatus.loaded,
+          orders: orders,
+          clearFailure: true,
+        ));
+        return true;
+      },
     );
   }
 
@@ -99,9 +126,15 @@ class OrdersCubit extends Cubit<OrdersState> {
     return result.fold(
       onFailure: (_) => false,
       onSuccess: (updated) {
-        final next = state.orders
-            .map((o) => o.id == updated.id ? updated : o)
-            .toList();
+        final next = state.orders.map((order) {
+          final isTarget = order.id == orderId ||
+              (updated.id.isNotEmpty && order.id == updated.id);
+          if (!isTarget) return order;
+          if (updated.id.isNotEmpty) {
+            return updated.copyWith(status: OrderStatus.rejected);
+          }
+          return order.copyWith(status: OrderStatus.rejected);
+        }).toList();
         emit(state.copyWith(orders: next));
         return true;
       },

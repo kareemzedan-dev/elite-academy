@@ -21,6 +21,7 @@ extension OrderStatusX on OrderStatus {
         OrderStatus.delivered => 'orders_status_delivered',
         OrderStatus.inProgress => 'orders_status_in_progress',
         OrderStatus.editing => 'orders_status_editing',
+        OrderStatus.rejected => 'orders_status_rejected',
       };
 
   OrderStatusStyle get style => switch (this) {
@@ -51,6 +52,10 @@ extension OrderStatusX on OrderStatus {
         OrderStatus.editing => const OrderStatusStyle(
             background: Color(0xFFE0F2FE),
             foreground: Color(0xFF026AA2),
+          ),
+        OrderStatus.rejected => const OrderStatusStyle(
+            background: Color(0xFFFEE2E2),
+            foreground: Color(0xFFB91C1C),
           ),
       };
 }

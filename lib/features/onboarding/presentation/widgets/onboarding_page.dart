@@ -21,12 +21,9 @@ class OnboardingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsetsDirectional.only(
-        start: AppSizes.p24,
-        end: AppSizes.p24,
-        top: AppSizes.h24,
-      ),
+      padding: EdgeInsetsDirectional.symmetric(horizontal: AppSizes.p24),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           OnboardingImage(assetPath: page.imageAsset),
           SizedBox(height: AppSizes.h24),

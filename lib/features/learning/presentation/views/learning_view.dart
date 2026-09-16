@@ -6,6 +6,7 @@ import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
 import 'package:elite_academy/features/catalog/presentation/views/categories_view.dart';
 import 'package:elite_academy/features/course_home/presentation/views/course_home_view.dart';
@@ -89,7 +90,9 @@ class _LearningBody extends StatelessWidget {
                   child: switch (state) {
                     LearningLoading() || LearningInitial() =>
                       const LearningListShimmer(),
-                    LearningError(:final failure) => Center(
+                    LearningError(:final failure) => AppPullRefresh.fill(
+                        onRefresh: cubit.refresh,
+                        child: Center(
                         child: Padding(
                           padding: EdgeInsets.all(AppSizes.p16),
                           child: Column(
@@ -111,6 +114,7 @@ class _LearningBody extends StatelessWidget {
                             ],
                           ),
                         ),
+                        ),
                       ),
                     LearningEmpty() => Column(
                         children: [
@@ -121,8 +125,11 @@ class _LearningBody extends StatelessWidget {
                           ),
                           SizedBox(height: AppSizes.h12),
                           Expanded(
-                            child: LearningEmptyState(
+                            child: AppPullRefresh.fill(
+                              onRefresh: cubit.refresh,
+                              child: LearningEmptyState(
                               onExplore: () => _openCategories(context),
+                            ),
                             ),
                           ),
                         ],
@@ -144,10 +151,17 @@ class _LearningBody extends StatelessWidget {
                           SizedBox(height: AppSizes.h12),
                           Expanded(
                             child: state.visibleCourses.isEmpty
-                                ? LearningEmptyState(
+                                ? AppPullRefresh.fill(
+                                    onRefresh: cubit.refresh,
+                                    child: LearningEmptyState(
                                     onExplore: () => _openCategories(context),
+                                  ),
                                   )
-                                : ListView.separated(
+                                : AppPullRefresh(
+                                    onRefresh: cubit.refresh,
+                                    child: ListView.separated(
+                                    physics:
+                                        const AlwaysScrollableScrollPhysics(),
                                     padding: EdgeInsetsDirectional.only(
                                       start: AppSizes.p16,
                                       end: AppSizes.p16,
@@ -176,6 +190,7 @@ class _LearningBody extends StatelessWidget {
                                         },
                                       );
                                     },
+                                  ),
                                   ),
                           ),
                         ],

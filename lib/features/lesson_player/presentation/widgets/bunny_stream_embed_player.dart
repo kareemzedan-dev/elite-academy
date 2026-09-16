@@ -83,6 +83,7 @@ class BunnyStreamEmbedPlayerState extends State<BunnyStreamEmbedPlayer> {
   void dispose() {
     ScreenProtectionService.instance.removeListener(_onScreenProtectionChanged);
     _bootstrapToken++;
+    unawaited(pause());
     _controller = null;
     super.dispose();
   }
@@ -138,12 +139,26 @@ class BunnyStreamEmbedPlayerState extends State<BunnyStreamEmbedPlayer> {
     final start = widget.startSeconds > 0 ? widget.startSeconds : null;
     final useEmbed = widget.playback.preferOfficialEmbed;
     final playlist = widget.playback.playlistUrl?.trim();
+    final embedUrl = useEmbed
+        ? widget.playback.resolveEmbedUrl(startSeconds: start)
+        : null;
+    debugPrint('[VideoDebug] rawUrl=${widget.playback.playlistUrl}');
+    debugPrint('[VideoDebug] provider=bunny');
+    debugPrint('[VideoDebug] videoId=${widget.playback.videoId}');
+    debugPrint('[VideoDebug] libraryId=${widget.playback.libraryId}');
+    debugPrint('[VideoDebug] embedUrl=$embedUrl');
+    debugPrint(
+      '[VideoDebug] playerType=${useEmbed ? 'official-embed' : 'cdn-hls'}',
+    );
+    debugPrint('[VideoDebug] webviewUrl=${embedUrl ?? playlist}');
+    debugPrint('[VideoDebug] loading');
     if (!useEmbed && (playlist == null || playlist.isEmpty)) {
       _bootstrapping = false;
       setState(() {
         _failed = true;
         _loading = false;
       });
+      debugPrint('[VideoDebug] error=missing playlist and embed');
       widget.onError();
       return;
     }
@@ -183,20 +198,37 @@ class BunnyStreamEmbedPlayerState extends State<BunnyStreamEmbedPlayer> {
 
       await controller.setNavigationDelegate(
         NavigationDelegate(
+          onPageStarted: (url) {
+            debugPrint('[VideoDebug] loading');
+            debugPrint('[VideoDebug] webviewUrl=$url');
+          },
+          onPageFinished: (url) {
+            debugPrint('[VideoDebug] loaded');
+            debugPrint('[VideoDebug] webviewUrl=$url');
+            if (!mounted || token != _bootstrapToken) return;
+            setState(() => _loading = false);
+          },
+          onHttpError: (error) {
+            debugPrint(
+              '[VideoDebug] HTTP/status=${error.response?.statusCode} '
+              'url=${error.request?.uri}',
+            );
+          },
           onWebResourceError: (error) {
+            debugPrint(
+              '[VideoDebug] error=${error.errorCode} ${error.description} '
+              'type=${error.errorType} isForMainFrame=${error.isForMainFrame}',
+            );
             debugPrint(
               '[BunnyPlayer] web error: ${error.errorCode} ${error.description}',
             );
+            if (error.isForMainFrame != true) return;
             if (!mounted || token != _bootstrapToken) return;
             setState(() {
               _failed = true;
               _loading = false;
             });
             widget.onError();
-          },
-          onPageFinished: (_) {
-            if (!mounted || token != _bootstrapToken) return;
-            setState(() => _loading = false);
           },
         ),
       );
@@ -252,6 +284,9 @@ class BunnyStreamEmbedPlayerState extends State<BunnyStreamEmbedPlayer> {
     if (platform is AndroidWebViewController) {
       await AndroidWebViewController.enableDebugging(kDebugMode);
       await platform.setMediaPlaybackRequiresUserGesture(false);
+      await platform.setMixedContentMode(
+        MixedContentMode.compatibilityMode,
+      );
     } else if (platform is WebKitWebViewController) {
       await platform.setAllowsBackForwardNavigationGestures(false);
     }
@@ -296,7 +331,15 @@ class BunnyStreamEmbedPlayerState extends State<BunnyStreamEmbedPlayer> {
           widget.onProgress(resumedProgress, _position, _duration);
           if (mounted) setState(() {});
         case 'play':
+          debugPrint('[VideoDebug] play');
           widget.onPlay();
+        case 'error':
+          _failed = true;
+          _loading = false;
+          debugPrint('[VideoDebug] error=${payload['message'] ?? payload}');
+          debugPrint('[VideoDebug] HTTP/status=${payload['http']}');
+          widget.onError();
+          if (mounted) setState(() {});
         case 'pause':
           widget.onPause();
         case 'ended':
@@ -313,11 +356,6 @@ class BunnyStreamEmbedPlayerState extends State<BunnyStreamEmbedPlayer> {
           // Signal completion via progress=1; Flutter treats >=0.995 as ended.
           widget.onProgress(1.0, _position, _duration);
           widget.onPause();
-        case 'error':
-          _failed = true;
-          _loading = false;
-          widget.onError();
-          if (mounted) setState(() {});
         case 'progress':
         case 'timeupdate':
           final seconds = _readCurrentTimeSeconds(payload) ?? 0;
@@ -453,7 +491,6 @@ class BunnyStreamEmbedPlayerState extends State<BunnyStreamEmbedPlayer> {
   <iframe
     id="bunny-stream-embed"
     src="$safeUrl"
-    loading="lazy"
     allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
     allowfullscreen
   ></iframe>
@@ -733,7 +770,15 @@ class BunnyStreamEmbedPlayerState extends State<BunnyStreamEmbedPlayer> {
         emitReady();
         startPolling();
       });
-      video.addEventListener('error', function () { post({ type: 'error', event: 'error' }); });
+      video.addEventListener('error', function () {
+        var err = video.error;
+        post({
+          type: 'error',
+          event: 'error',
+          message: err ? String(err.code) + ' ' + (err.message || '') : 'video-error',
+          http: err && err.code
+        });
+      });
 
       if (window.Hls && Hls.isSupported()) {
         var hls = new Hls({ enableWorker: true });
@@ -745,7 +790,16 @@ class BunnyStreamEmbedPlayerState extends State<BunnyStreamEmbedPlayer> {
           startPolling();
         });
         hls.on(Hls.Events.ERROR, function (event, data) {
-          if (data && data.fatal) post({ type: 'error', event: 'error' });
+          var code = data && data.response && data.response.code;
+          var details = data && data.details;
+          if (!(data && data.fatal)) return;
+          post({
+            type: 'error',
+            event: 'error',
+            message: details || 'hls-error',
+            http: code,
+            fatal: true
+          });
         });
       } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
         video.src = src;

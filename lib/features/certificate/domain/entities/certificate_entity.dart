@@ -12,6 +12,8 @@ class CertificateEntity {
     this.lecturesCount = 0,
     this.hoursCount = 0,
     this.grade,
+    this.studentName,
+    this.imageUrl,
   });
 
   final String id;
@@ -26,4 +28,13 @@ class CertificateEntity {
   final int lecturesCount;
   final int hoursCount;
   final double? grade;
+  final String? studentName;
+  final String? imageUrl;
+
+  /// Backend document URL. Contract field is `pdfUrl` on GET /student/certificates.
+  String? get documentUrl {
+    final value = pdfUrl?.trim() ?? '';
+    if (value.isEmpty || value.toLowerCase() == 'null') return null;
+    return value;
+  }
 }

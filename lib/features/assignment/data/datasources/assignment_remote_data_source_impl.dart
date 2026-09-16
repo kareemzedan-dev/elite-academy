@@ -14,10 +14,8 @@ class AssignmentRemoteDataSourceImpl implements AssignmentRemoteDataSource {
     final response =
         await _client.get(ApiConstants.studentAssignmentById(id));
     final data = ApiClient.dataAsMap(response) ?? const <String, dynamic>{};
-    final submission = data['latestSubmission'] ?? data['submission'];
-    final submissionMap =
-        submission is Map ? Map<String, dynamic>.from(submission) : null;
-    return AssignmentModel.fromJson(data, submission: submissionMap);
+    final submission = _pickSubmission(data);
+    return AssignmentModel.fromJson(data, submission: submission);
   }
 
   @override
@@ -30,7 +28,10 @@ class AssignmentRemoteDataSourceImpl implements AssignmentRemoteDataSource {
       formData: formData,
     );
     final data = ApiClient.dataAsMap(response) ?? const <String, dynamic>{};
-    // Submission response may be the submission itself; wrap with assignment id.
+    final nested = _pickSubmission(data);
+    if (nested != null && data.containsKey('title')) {
+      return AssignmentModel.fromJson(data, submission: nested);
+    }
     if (data.containsKey('assignmentId') || data.containsKey('fileUrl')) {
       return AssignmentModel.fromJson(
         {
@@ -43,7 +44,7 @@ class AssignmentRemoteDataSourceImpl implements AssignmentRemoteDataSource {
         submission: data,
       );
     }
-    return AssignmentModel.fromJson(data);
+    return AssignmentModel.fromJson(data, submission: nested);
   }
 
   @override
@@ -62,5 +63,25 @@ class AssignmentRemoteDataSourceImpl implements AssignmentRemoteDataSource {
       },
       submission: data,
     );
+  }
+
+  static Map<String, dynamic>? _pickSubmission(Map<String, dynamic> data) {
+    const keys = [
+      'latestSubmission',
+      'mySubmission',
+      'currentSubmission',
+      'lastSubmission',
+      'submission',
+    ];
+    for (final key in keys) {
+      final latest = data[key];
+      if (latest is Map) return Map<String, dynamic>.from(latest);
+    }
+    final list = data['submissions'];
+    if (list is List && list.isNotEmpty) {
+      final last = list.last;
+      if (last is Map) return Map<String, dynamic>.from(last);
+    }
+    return null;
   }
 }

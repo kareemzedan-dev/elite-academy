@@ -10,6 +10,8 @@ import 'package:elite_academy/core/widgets/app_asset_icon.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/core/widgets/secondary_button.dart';
+import 'package:elite_academy/features/chat/domain/entities/chat_thread_target.dart';
+import 'package:elite_academy/features/chat/presentation/chat_navigator.dart';
 import 'package:elite_academy/features/checkout/domain/entities/order_summary_data.dart';
 import 'package:elite_academy/features/checkout/presentation/views/order_summary_view.dart';
 import 'package:elite_academy/features/orders/domain/entities/order_item.dart';
@@ -52,6 +54,17 @@ class OrderDetailsView extends StatelessWidget {
     }
   }
 
+  void _openServiceChat(BuildContext context) {
+    ChatNavigator.openThread(
+      context,
+      target: ChatThreadTarget(
+        type: ChatConversationType.service,
+        orderId: order.id,
+        title: order.titleKey,
+      ),
+    );
+  }
+
   void _openFreeEdit(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -74,13 +87,12 @@ class OrderDetailsView extends StatelessWidget {
   Future<void> _downloadAttachment(
     BuildContext context,
     OrderAttachment attachment,
-  ) async {
-    final ok = await RemoteFileActions.download(attachment.url);
-    if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('error_file_unavailable'.tr())),
-      );
-    }
+  ) {
+    return RemoteFileActions.download(
+      context,
+      rawUrl: attachment.url,
+      fileName: attachment.name,
+    );
   }
 
   @override
@@ -114,6 +126,44 @@ class OrderDetailsView extends StatelessWidget {
             titleKey: order.titleKey,
             imageAsset: order.imageAsset,
           ),
+          if (order.kind == OrderKind.service) ...[
+            SizedBox(height: AppSizes.h14),
+            Material(
+              color: context.isDarkMode
+                  ? context.appColors.surface
+                  : const Color(0xFFF5F5F5),
+              borderRadius: BorderRadius.circular(AppSizes.r16),
+              child: InkWell(
+                onTap: () => _openServiceChat(context),
+                borderRadius: BorderRadius.circular(AppSizes.r16),
+                child: Padding(
+                  padding: EdgeInsets.all(AppSizes.p12),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        size: AppSizes.sp18,
+                        color: ColorsManager.primary,
+                      ),
+                      SizedBox(width: AppSizes.p10),
+                      Expanded(
+                        child: Text(
+                          context.tr('orders_start_chat'),
+                          style: StylesManager.languageLabel(
+                            context.appColors.onSurface,
+                          ).copyWith(fontSize: AppSizes.sp14),
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_left,
+                        color: context.appColors.subtitle,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
           if (order.infoNoteKey != null) ...[
             SizedBox(height: AppSizes.h14),
             OrderInfoBanner(textKey: order.infoNoteKey!),
@@ -172,7 +222,7 @@ class OrderDetailsView extends StatelessWidget {
       case OrderStatus.delivered:
         return _DeliveredFooter(
           onFreeEdit: () => _openFreeEdit(context),
-          onChat: () {},
+          onChat: () => _openServiceChat(context),
         );
       case OrderStatus.editing:
         return SafeArea(

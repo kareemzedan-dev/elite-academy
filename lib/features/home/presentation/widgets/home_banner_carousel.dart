@@ -8,7 +8,10 @@ import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/app_remote_image.dart';
 import 'package:elite_academy/features/catalog/domain/entities/banner_entity.dart';
 import 'package:elite_academy/features/catalog/domain/entities/banner_navigation_target.dart';
+import 'package:elite_academy/features/catalog/presentation/views/section_courses_view.dart';
 import 'package:elite_academy/features/course_details/presentation/views/course_details_view.dart';
+import 'package:elite_academy/features/course_home/presentation/views/course_home_view.dart';
+import 'package:elite_academy/features/home/presentation/cubits/home_cubit.dart';
 import 'package:elite_academy/features/home/presentation/widgets/home_sheet_top_clipper.dart';
 import 'package:elite_academy/features/services/domain/usecases/get_service_by_id_usecase.dart';
 import 'package:elite_academy/features/services/presentation/views/service_details_view.dart';
@@ -106,11 +109,37 @@ class _HomeBannerCarouselState extends State<HomeBannerCarousel> {
     _navigating = true;
     try {
       switch (target.type) {
-        case BannerTargetType.course:
+        case BannerTargetType.coursesListing:
           if (!mounted) return;
           await Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => CourseDetailsView(courseId: target.targetId),
+              builder: (_) => const SectionCoursesView(
+                section: 'all',
+                titleKey: 'home_all_courses',
+              ),
+            ),
+          );
+        case BannerTargetType.course:
+          if (!mounted) return;
+          final match = context.read<HomeCubit>().matchForCourse(
+            target.targetId,
+          );
+          debugPrint('[CourseEnrollmentUI] courseId=${target.targetId}');
+          debugPrint('[CourseEnrollmentUI] enrolled=${match != null}');
+          debugPrint(
+            '[CourseEnrollmentUI] completed=${match?.isCompleted ?? false}',
+          );
+          debugPrint(
+            '[CourseEnrollmentUI] CTA=${match?.debugCtaLabel ?? 'Buy'}',
+          );
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => match == null
+                  ? CourseDetailsView(courseId: target.targetId)
+                  : CourseHomeView(
+                      enrollmentId: match.enrollmentId,
+                      courseId: target.targetId,
+                    ),
             ),
           );
         case BannerTargetType.service:

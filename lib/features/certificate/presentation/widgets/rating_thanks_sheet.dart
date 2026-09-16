@@ -14,14 +14,22 @@ import 'package:elite_academy/features/certificate/presentation/views/certificat
 
 /// Shown after a course rating is submitted.
 class RatingThanksSheet extends StatelessWidget {
-  const RatingThanksSheet({super.key});
+  const RatingThanksSheet({super.key, this.courseId, this.courseTitle});
 
-  static Future<void> show(BuildContext context) {
+  final String? courseId;
+  final String? courseTitle;
+
+  static Future<void> show(
+    BuildContext context, {
+    String? courseId,
+    String? courseTitle,
+  }) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: ColorsManager.transparent,
-      builder: (_) => const RatingThanksSheet(),
+      builder: (_) =>
+          RatingThanksSheet(courseId: courseId, courseTitle: courseTitle),
     );
   }
 
@@ -39,9 +47,7 @@ class RatingThanksSheet extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: colors.sheet,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppSizes.r32),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppSizes.r32)),
         boxShadow: [
           BoxShadow(
             color: ColorsManager.black.withValues(alpha: 0.08),
@@ -67,19 +73,17 @@ class RatingThanksSheet extends StatelessWidget {
             Text(
               context.tr('rating_thanks_title'),
               textAlign: TextAlign.center,
-              style: StylesManager.languageLabel(colors.onSurface).copyWith(
-                fontSize: AppSizes.sp20,
-                fontWeight: FontWeight.w800,
-              ),
+              style: StylesManager.languageLabel(
+                colors.onSurface,
+              ).copyWith(fontSize: AppSizes.sp20, fontWeight: FontWeight.w800),
             ),
             SizedBox(height: AppSizes.h10),
             Text(
               context.tr('rating_thanks_body'),
               textAlign: TextAlign.center,
-              style: StylesManager.subtitleRegular(colors.subtitle).copyWith(
-                fontSize: AppSizes.sp13,
-                height: 1.5,
-              ),
+              style: StylesManager.subtitleRegular(
+                colors.subtitle,
+              ).copyWith(fontSize: AppSizes.sp13, height: 1.5),
             ),
             SizedBox(height: AppSizes.h28),
             Builder(
@@ -106,7 +110,10 @@ class RatingThanksSheet extends StatelessWidget {
                     Navigator.of(context).pop();
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => const CertificateView(),
+                        builder: (_) => CertificateView(
+                          courseId: courseId,
+                          courseTitle: courseTitle,
+                        ),
                       ),
                     );
                   },

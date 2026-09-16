@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/network/token_storage.dart';
+import 'package:elite_academy/core/utils/pull_to_refresh.dart';
 import 'package:elite_academy/features/catalog/domain/entities/course_entity.dart';
 import 'package:elite_academy/features/catalog/domain/usecases/get_courses_usecase.dart';
 import 'package:elite_academy/features/catalog/presentation/cubits/section_courses_state.dart';
@@ -8,6 +9,8 @@ import 'package:elite_academy/features/favorites/domain/usecases/add_favorite_us
 import 'package:elite_academy/features/favorites/domain/usecases/get_favorites_usecase.dart';
 import 'package:elite_academy/features/favorites/domain/usecases/remove_favorite_usecase.dart';
 import 'package:elite_academy/features/home/domain/entities/course_card_data.dart';
+import 'package:elite_academy/features/learning/domain/entities/course_enrollment_lookup.dart';
+import 'package:elite_academy/features/learning/domain/usecases/get_enrollments_usecase.dart';
 
 class SectionCoursesCubit extends Cubit<SectionCoursesState> {
   SectionCoursesCubit({
@@ -18,11 +21,13 @@ class SectionCoursesCubit extends Cubit<SectionCoursesState> {
     required AddFavoriteUseCase addFavoriteUseCase,
     required RemoveFavoriteUseCase removeFavoriteUseCase,
     required TokenStorage tokenStorage,
+    GetEnrollmentsUseCase? getEnrollmentsUseCase,
     String initialQuery = '',
   })  : _getCoursesUseCase = getCoursesUseCase,
         _getFavoritesUseCase = getFavoritesUseCase,
         _addFavoriteUseCase = addFavoriteUseCase,
         _removeFavoriteUseCase = removeFavoriteUseCase,
+        _getEnrollmentsUseCase = getEnrollmentsUseCase,
         _tokenStorage = tokenStorage,
         super(
           SectionCoursesState(
@@ -42,32 +47,59 @@ class SectionCoursesCubit extends Cubit<SectionCoursesState> {
   final GetFavoritesUseCase _getFavoritesUseCase;
   final AddFavoriteUseCase _addFavoriteUseCase;
   final RemoveFavoriteUseCase _removeFavoriteUseCase;
+  final GetEnrollmentsUseCase? _getEnrollmentsUseCase;
   final TokenStorage _tokenStorage;
   late final TextEditingController searchController;
 
   Set<String> _favoriteIds = {};
+  CourseEnrollmentLookup _enrollmentLookup = CourseEnrollmentLookup.empty();
+  bool _refreshing = false;
 
   bool get _canUseStudentApis =>
       _tokenStorage.hasToken && !_tokenStorage.isGuest;
 
   Future<void> load() async {
     emit(state.copyWith(status: SectionCoursesStatus.loading, clearFailure: true));
+    await _fetchCourses(silent: false);
+  }
 
+  Future<void> refresh() {
+    return runPullToRefresh(
+      screen: 'SectionCourses',
+      isBusy: () => _refreshing,
+      setBusy: (busy) => _refreshing = busy,
+      action: () => _fetchCourses(silent: true),
+    );
+  }
+
+  Future<bool> _fetchCourses({required bool silent}) async {
     if (_canUseStudentApis) {
       final favoritesResult = await _getFavoritesUseCase();
       _favoriteIds = favoritesResult.fold(
-        onFailure: (_) => <String>{},
+        onFailure: (_) => _favoriteIds,
         onSuccess: (items) =>
             items.map((e) => e.id).where((id) => id.isNotEmpty).toSet(),
       );
+      final enrollmentsUseCase = _getEnrollmentsUseCase;
+      if (enrollmentsUseCase != null) {
+        final enrollmentsResult = await enrollmentsUseCase();
+        _enrollmentLookup = enrollmentsResult.fold(
+          onFailure: (_) => _enrollmentLookup,
+          onSuccess: CourseEnrollmentLookup.fromEnrollments,
+        );
+      }
     } else {
-      _favoriteIds = {};
+      _enrollmentLookup = CourseEnrollmentLookup.empty();
     }
 
     final result = await _getCoursesUseCase(section: state.section);
 
-    result.fold(
+    return result.fold(
       onFailure: (failure) {
+        if (silent) {
+          debugPrint('[PullToRefresh][SectionCourses] failed: $failure');
+          return false;
+        }
         emit(
           state.copyWith(
             status: SectionCoursesStatus.error,
@@ -75,6 +107,7 @@ class SectionCoursesCubit extends Cubit<SectionCoursesState> {
             courses: const [],
           ),
         );
+        return false;
       },
       onSuccess: (items) {
         final courses = items.map(_mapCourse).toList();
@@ -87,6 +120,7 @@ class SectionCoursesCubit extends Cubit<SectionCoursesState> {
             clearFailure: true,
           ),
         );
+        return true;
       },
     );
   }
@@ -129,7 +163,8 @@ class SectionCoursesCubit extends Cubit<SectionCoursesState> {
   }
 
   CourseCardData _mapCourse(CourseEntity entity) {
-    return CourseCardData(
+    final match = _enrollmentLookup.find(entity.id);
+    final course = CourseCardData(
       id: entity.id,
       titleKey: entity.title,
       imageAsset: entity.thumbnailUrl?.trim() ?? '',
@@ -139,7 +174,15 @@ class SectionCoursesCubit extends Cubit<SectionCoursesState> {
       isBestSeller: entity.isFeatured,
       categoryId: entity.categoryId,
       isFavorite: _favoriteIds.contains(entity.id),
+      isEnrolled: match != null,
+      isCompleted: match?.isCompleted ?? false,
+      enrollmentId: match?.enrollmentId,
     );
+    debugPrint('[CourseEnrollmentUI] courseId=${course.id}');
+    debugPrint('[CourseEnrollmentUI] enrolled=${course.isEnrolled}');
+    debugPrint('[CourseEnrollmentUI] completed=${course.isCompleted}');
+    debugPrint('[CourseEnrollmentUI] CTA=${course.debugCtaLabel}');
+    return course;
   }
 
   void updateQuery(String value) {

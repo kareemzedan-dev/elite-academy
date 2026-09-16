@@ -5,13 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 import 'package:elite_academy/core/error/failures.dart';
+import 'package:elite_academy/core/error/result.dart';
+import 'package:elite_academy/core/utils/pull_to_refresh.dart';
 import 'package:elite_academy/core/widgets/app_remote_image.dart';
 import 'package:elite_academy/features/chat/domain/chat_message_merger.dart';
 import 'package:elite_academy/features/chat/domain/entities/chat_attachment.dart';
 import 'package:elite_academy/features/chat/domain/entities/chat_conversation.dart';
 import 'package:elite_academy/features/chat/domain/entities/chat_message.dart';
+import 'package:elite_academy/features/chat/domain/entities/chat_thread_target.dart';
 import 'package:elite_academy/features/chat/domain/repositories/chat_repository.dart';
 import 'package:elite_academy/features/chat/domain/usecases/ensure_chat_conversation_usecase.dart';
+import 'package:elite_academy/features/chat/domain/usecases/ensure_instructor_chat_usecase.dart';
+import 'package:elite_academy/features/chat/domain/usecases/ensure_service_chat_usecase.dart';
 import 'package:elite_academy/features/chat/domain/usecases/get_chat_messages_usecase.dart';
 import 'package:elite_academy/features/chat/domain/usecases/mark_chat_read_usecase.dart';
 import 'package:elite_academy/features/chat/domain/usecases/send_chat_message_usecase.dart';
@@ -38,6 +43,7 @@ class ChatState extends Equatable {
     this.playbackPosition = Duration.zero,
     this.playbackDuration = Duration.zero,
     this.uploadingClientIds = const {},
+    this.target = const ChatThreadTarget.support(),
   });
 
   final ChatStatus status;
@@ -55,6 +61,7 @@ class ChatState extends Equatable {
   final Duration playbackPosition;
   final Duration playbackDuration;
   final Set<String> uploadingClientIds;
+  final ChatThreadTarget target;
 
   bool get isEmpty => status == ChatStatus.loaded && messages.isEmpty;
   bool get isLoading => status == ChatStatus.loading;
@@ -79,6 +86,7 @@ class ChatState extends Equatable {
     Duration? playbackPosition,
     Duration? playbackDuration,
     Set<String>? uploadingClientIds,
+    ChatThreadTarget? target,
   }) {
     return ChatState(
       status: status ?? this.status,
@@ -97,6 +105,7 @@ class ChatState extends Equatable {
       playbackPosition: playbackPosition ?? this.playbackPosition,
       playbackDuration: playbackDuration ?? this.playbackDuration,
       uploadingClientIds: uploadingClientIds ?? this.uploadingClientIds,
+      target: target ?? this.target,
     );
   }
 
@@ -117,12 +126,16 @@ class ChatState extends Equatable {
         playbackPosition,
         playbackDuration,
         uploadingClientIds,
+        target,
       ];
 }
 
 class ChatCubit extends Cubit<ChatState> {
   ChatCubit({
+    required this.target,
     required EnsureChatConversationUseCase ensureChatConversationUseCase,
+    required EnsureInstructorChatUseCase ensureInstructorChatUseCase,
+    required EnsureServiceChatUseCase ensureServiceChatUseCase,
     required GetChatMessagesUseCase getChatMessagesUseCase,
     required SendChatMessageUseCase sendChatMessageUseCase,
     required UploadChatAttachmentUseCase uploadChatAttachmentUseCase,
@@ -131,6 +144,8 @@ class ChatCubit extends Cubit<ChatState> {
     required ChatAudioPlayerService audioPlayerService,
     required ChatVoiceRecorderService voiceRecorderService,
   })  : _ensureChatConversationUseCase = ensureChatConversationUseCase,
+        _ensureInstructorChatUseCase = ensureInstructorChatUseCase,
+        _ensureServiceChatUseCase = ensureServiceChatUseCase,
         _getChatMessagesUseCase = getChatMessagesUseCase,
         _sendChatMessageUseCase = sendChatMessageUseCase,
         _uploadChatAttachmentUseCase = uploadChatAttachmentUseCase,
@@ -138,9 +153,12 @@ class ChatCubit extends Cubit<ChatState> {
         _repository = chatRepository,
         _audioPlayer = audioPlayerService,
         _voiceRecorder = voiceRecorderService,
-        super(const ChatState());
+        super(ChatState(target: target));
 
+  final ChatThreadTarget target;
   final EnsureChatConversationUseCase _ensureChatConversationUseCase;
+  final EnsureInstructorChatUseCase _ensureInstructorChatUseCase;
+  final EnsureServiceChatUseCase _ensureServiceChatUseCase;
   final GetChatMessagesUseCase _getChatMessagesUseCase;
   final SendChatMessageUseCase _sendChatMessageUseCase;
   final UploadChatAttachmentUseCase _uploadChatAttachmentUseCase;
@@ -159,11 +177,12 @@ class ChatCubit extends Cubit<ChatState> {
   bool _isTypingEmitted = false;
   bool _listenersBound = false;
   final Set<String> _inFlightUploads = {};
+  bool _refreshing = false;
 
   Future<void> load() async {
     emit(state.copyWith(status: ChatStatus.loading, clearFailure: true));
 
-    final conversationResult = await _ensureChatConversationUseCase();
+    final conversationResult = await _resolveConversation();
     if (conversationResult.isFailure) {
       emit(state.copyWith(
         status: ChatStatus.error,
@@ -179,7 +198,11 @@ class ChatCubit extends Cubit<ChatState> {
     await _repository.joinConversation(conversation.id);
     _bindRealtimeListeners();
 
-    final messagesResult = await _getChatMessagesUseCase(limit: 50);
+    final messagesResult = await _getChatMessagesUseCase(
+      type: conversation.type,
+      conversationId: conversation.id,
+      limit: 50,
+    );
     messagesResult.fold(
       onFailure: (failure) => emit(state.copyWith(
         status: ChatStatus.error,
@@ -195,6 +218,114 @@ class ChatCubit extends Cubit<ChatState> {
         ));
         _scrollToBottom(force: true);
         _markConversationRead();
+      },
+    );
+  }
+
+  Future<Result<ChatConversation>> _resolveConversation() async {
+    final existingId = target.conversationId?.trim();
+    if (existingId != null && existingId.isNotEmpty) {
+      return Success(
+        ChatConversation(
+          id: existingId,
+          type: target.type,
+          instructorId: target.instructorId,
+          courseId: target.courseId,
+          orderId: target.orderId,
+          instructorName: target.title,
+          courseTitle: target.type == ChatConversationType.instructor
+              ? target.subtitle
+              : null,
+          serviceTitle: target.type == ChatConversationType.service
+              ? target.title
+              : null,
+          instructorAvatarUrl: target.avatarUrl,
+        ),
+      );
+    }
+
+    switch (target.type) {
+      case ChatConversationType.support:
+        return _ensureChatConversationUseCase();
+      case ChatConversationType.instructor:
+        final instructorId = target.instructorId?.trim() ?? '';
+        final courseId = target.courseId?.trim() ?? '';
+        if (instructorId.isEmpty || courseId.isEmpty) {
+          return const Err(
+            UnknownFailure(
+              message: 'Instructor chat requires instructorId and courseId',
+            ),
+          );
+        }
+        return _ensureInstructorChatUseCase(
+          instructorId: instructorId,
+          courseId: courseId,
+        );
+      case ChatConversationType.service:
+        final orderId = target.orderId?.trim() ?? '';
+        if (orderId.isEmpty) {
+          return const Err(
+            UnknownFailure(message: 'Service chat requires orderId'),
+          );
+        }
+        return _ensureServiceChatUseCase(orderId: orderId);
+    }
+  }
+
+  Future<Result<ChatMessagesPage>> _loadMessagesPage() {
+    final conversation = state.conversation;
+    return _getChatMessagesUseCase(
+      type: conversation?.type ?? target.type,
+      conversationId: conversation?.id,
+      limit: 50,
+    );
+  }
+
+  Future<void> refresh() {
+    return runPullToRefresh(
+      screen: 'Chat',
+      isBusy: () => _refreshing,
+      setBusy: (busy) => _refreshing = busy,
+      action: () async {
+        if (state.conversation == null) {
+          final conversationResult = await _resolveConversation();
+          if (conversationResult.isFailure) {
+            debugPrint(
+              '[PullToRefresh][Chat] failed: ${conversationResult.failureOrNull}',
+            );
+            return false;
+          }
+          final conversation = conversationResult.dataOrNull!;
+          if (!isClosed) emit(state.copyWith(conversation: conversation));
+          await _repository.connectRealtime();
+          await _repository.joinConversation(conversation.id);
+          _bindRealtimeListeners();
+        }
+
+        final result = await _loadMessagesPage();
+        return result.fold(
+          onFailure: (failure) {
+            debugPrint('[PullToRefresh][Chat] failed: $failure');
+            return false;
+          },
+          onSuccess: (page) {
+            if (isClosed) return false;
+            final merged = ChatMessageMerger.mergeRecovered(
+              state.messages,
+              page.items,
+            );
+            emit(state.copyWith(
+              status: ChatStatus.loaded,
+              messages: merged,
+              hasMore: page.hasMore || state.hasMore,
+              nextCursor: state.nextCursor ?? page.nextCursor,
+              isSocketConnected: _repository.isRealtimeConnected,
+              clearFailure: true,
+            ));
+            _markConversationRead();
+            return true;
+          },
+        );
       },
     );
   }
@@ -224,8 +355,12 @@ class ChatCubit extends Cubit<ChatState> {
     _subs.add(_repository.messageDelivered.listen(_onMessageDelivered));
     _subs.add(_repository.messageSeen.listen(_onMessageSeen));
     _subs.add(_repository.typingEvents.listen(_onTypingEvent));
-    _subs.add(_repository.conversationUpdated.listen((conversation) {
-      if (!isClosed) emit(state.copyWith(conversation: conversation));
+    _subs.add(_repository.conversationUpdated.listen((incoming) {
+      final current = state.conversation;
+      if (current == null || incoming.id != current.id) return;
+      if (!isClosed) {
+        emit(state.copyWith(conversation: current.mergedWithUpdate(incoming)));
+      }
     }));
 
     _subs.add(_voiceRecorder.elapsedChanges.listen((elapsed) {
@@ -247,7 +382,7 @@ class ChatCubit extends Cubit<ChatState> {
   }
 
   Future<void> _recoverMissedMessages() async {
-    final result = await _getChatMessagesUseCase(limit: 50);
+    final result = await _loadMessagesPage();
     result.fold(
       onFailure: (f) => debugPrint('[ChatRealtime] recover failed $f'),
       onSuccess: (page) {
@@ -267,6 +402,7 @@ class ChatCubit extends Cubit<ChatState> {
   }
 
   void _onScroll() {
+    if (_refreshing) return;
     if (!scrollController.hasClients) return;
     if (scrollController.position.pixels <= 80) {
       loadOlder();
@@ -274,12 +410,17 @@ class ChatCubit extends Cubit<ChatState> {
   }
 
   Future<void> loadOlder() async {
-    if (state.isLoadingMore || !state.hasMore) return;
+    if (_refreshing || state.isLoadingMore || !state.hasMore) return;
     final cursor = state.nextCursor;
     if (cursor == null || cursor.isEmpty) return;
 
     emit(state.copyWith(isLoadingMore: true));
-    final result = await _getChatMessagesUseCase(cursor: cursor, limit: 50);
+    final result = await _getChatMessagesUseCase(
+      type: state.conversation?.type ?? target.type,
+      conversationId: state.conversation?.id,
+      cursor: cursor,
+      limit: 50,
+    );
     result.fold(
       onFailure: (_) {
         if (!isClosed) emit(state.copyWith(isLoadingMore: false));
@@ -514,7 +655,10 @@ class ChatCubit extends Cubit<ChatState> {
       debugPrint(
         '[ChatRead] no incoming message id yet — REST mark-all without upTo',
       );
-      await _markChatReadUseCase();
+      await _markChatReadUseCase(
+        type: state.conversation?.type ?? target.type,
+        conversationId: conversationId,
+      );
       return;
     }
 
@@ -523,7 +667,11 @@ class ChatCubit extends Cubit<ChatState> {
       conversationId: conversationId,
       upToMessageId: upTo,
     );
-    await _markChatReadUseCase(upToMessageId: upTo);
+    await _markChatReadUseCase(
+      type: state.conversation?.type ?? target.type,
+      conversationId: conversationId,
+      upToMessageId: upTo,
+    );
   }
 
   Future<void> sendMessage() async {
@@ -598,6 +746,8 @@ class ChatCubit extends Cubit<ChatState> {
     required String clientMessageId,
   }) async {
     final result = await _sendChatMessageUseCase(
+      type: state.conversation?.type ?? target.type,
+      conversationId: state.conversation?.id,
       message: text,
       clientMessageId: clientMessageId,
     );
@@ -720,6 +870,8 @@ class ChatCubit extends Cubit<ChatState> {
     final result = await _uploadChatAttachmentUseCase(
       ChatUploadRequest(
         kind: kind,
+        type: conversation.type,
+        conversationId: conversation.id,
         filePath: filePath,
         clientMessageId: clientMessageId,
         fileName: fileName,

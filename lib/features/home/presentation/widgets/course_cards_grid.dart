@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
-import 'package:elite_academy/features/course_details/presentation/views/course_details_view.dart';
 import 'package:elite_academy/features/home/domain/entities/course_card_data.dart';
 import 'package:elite_academy/features/home/presentation/widgets/course_grid_card.dart';
+import 'package:elite_academy/features/home/presentation/widgets/open_course_from_card.dart';
 
 /// Shared responsive course grid used on Home and catalog screens.
 class CourseCardsGrid extends StatelessWidget {
@@ -25,7 +25,7 @@ class CourseCardsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final crossAxisCount = AppSizes.isTablet || AppSizes.isDesktop ? 3 : 2;
+    final crossAxisCount = AppSizes.courseGridCrossAxisCount;
     final aspect = AppSizes.isMobile ? 0.70 : 0.76;
 
     return GridView.builder(
@@ -52,11 +52,7 @@ class CourseCardsGrid extends StatelessWidget {
               onCourseTap!(course);
               return;
             }
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => CourseDetailsView(courseId: course.id),
-              ),
-            );
+            openCourseFromCard(context, course);
           },
         );
       },

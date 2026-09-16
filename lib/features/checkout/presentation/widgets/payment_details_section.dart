@@ -18,12 +18,18 @@ class PaymentDetailsSection extends StatelessWidget {
     this.selectedMethod = PaymentMethod.bank,
     this.onMethodChanged,
     this.showMethodPicker = false,
+    this.ways = const [],
+    this.selectedWayId,
+    this.onWayChanged,
   });
 
   final PaymentInfo payment;
   final PaymentMethod selectedMethod;
   final ValueChanged<PaymentMethod>? onMethodChanged;
   final bool showMethodPicker;
+  final List<PaymentWay> ways;
+  final String? selectedWayId;
+  final ValueChanged<String>? onWayChanged;
 
   Future<void> _copy(BuildContext context, String value) async {
     await Clipboard.setData(ClipboardData(text: value));
@@ -38,11 +44,23 @@ class PaymentDetailsSection extends StatelessWidget {
     );
   }
 
+  PaymentWay? get _selectedWay {
+    if (ways.isEmpty) return null;
+    final id = selectedWayId;
+    if (id == null) return ways.first;
+    for (final way in ways) {
+      if (way.id == id) return way;
+    }
+    return ways.first;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isDark = context.isDarkMode;
     final fill = isDark ? colors.surface : ColorsManager.lightGray;
+    final selected = _selectedWay;
+    final showPicker = ways.length > 1 || (showMethodPicker && ways.isEmpty);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -55,130 +73,176 @@ class PaymentDetailsSection extends StatelessWidget {
           ),
         ),
         SizedBox(height: AppSizes.h12),
-        if (showMethodPicker) ...[
-          Row(
+        if (showPicker && ways.isNotEmpty) ...[
+          Wrap(
+            spacing: AppSizes.p8,
+            runSpacing: AppSizes.h8,
             children: [
-              Expanded(
-                child: _PaymentMethodChip(
-                  labelKey: 'payment_method_bank',
-                  selected: selectedMethod == PaymentMethod.bank,
-                  icon: Icons.account_balance_rounded,
-                  onTap: () => onMethodChanged?.call(PaymentMethod.bank),
+              for (final way in ways)
+                _PaymentMethodChip(
+                  label: way.isRawTitle
+                      ? way.titleKey
+                      : context.displayText(way.titleKey),
+                  selected: way.id == (selected?.id ?? selectedWayId),
+                  leading: _chipLeading(way.type, way.id == selected?.id),
+                  onTap: () => onWayChanged?.call(way.id),
                 ),
+            ],
+          ),
+          SizedBox(height: AppSizes.h12),
+        ] else if (showPicker) ...[
+          Wrap(
+            spacing: AppSizes.p8,
+            runSpacing: AppSizes.h8,
+            children: [
+              _PaymentMethodChip(
+                label: context.displayText('payment_method_bank'),
+                selected: selectedMethod == PaymentMethod.bank,
+                leading: _chipLeading(
+                  PaymentMethod.bank,
+                  selectedMethod == PaymentMethod.bank,
+                ),
+                onTap: () => onMethodChanged?.call(PaymentMethod.bank),
               ),
-              SizedBox(width: AppSizes.p8),
-              Expanded(
-                child: _PaymentMethodChip(
-                  labelKey: 'payment_method_zain',
-                  selected: selectedMethod == PaymentMethod.zainCash,
-                  leading: ClipOval(
-                    child: Image.asset(
-                      AssetsManager.zainLogo,
-                      width: AppSizes.sp16,
-                      height: AppSizes.sp16,
-                      fit: BoxFit.cover,
-                      matchTextDirection: false,
-                    ),
-                  ),
-                  onTap: () => onMethodChanged?.call(PaymentMethod.zainCash),
+              _PaymentMethodChip(
+                label: context.displayText('payment_method_zain'),
+                selected: selectedMethod == PaymentMethod.zainCash,
+                leading: _chipLeading(
+                  PaymentMethod.zainCash,
+                  selectedMethod == PaymentMethod.zainCash,
                 ),
+                onTap: () => onMethodChanged?.call(PaymentMethod.zainCash),
               ),
-              SizedBox(width: AppSizes.p8),
-              Expanded(
-                child: _PaymentMethodChip(
-                  labelKey: 'payment_method_cliq',
-                  selected: selectedMethod == PaymentMethod.cliq,
-                  leading: ClipOval(
-                    child: Image.asset(
-                      AssetsManager.cliqLogo,
-                      width: AppSizes.sp16,
-                      height: AppSizes.sp16,
-                      fit: BoxFit.cover,
-                      matchTextDirection: false,
-                    ),
-                  ),
-                  onTap: () => onMethodChanged?.call(PaymentMethod.cliq),
+              _PaymentMethodChip(
+                label: context.displayText('payment_method_cliq'),
+                selected: selectedMethod == PaymentMethod.cliq,
+                leading: _chipLeading(
+                  PaymentMethod.cliq,
+                  selectedMethod == PaymentMethod.cliq,
                 ),
+                onTap: () => onMethodChanged?.call(PaymentMethod.cliq),
               ),
             ],
           ),
           SizedBox(height: AppSizes.h12),
         ],
-        if (selectedMethod == PaymentMethod.bank)
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(AppSizes.p14),
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(AppSizes.r16),
-            ),
-            child: Column(
-              children: [
-                CopyableInfoRow(
-                  label: context.tr('order_summary_bank_name'),
-                  value: context.displayText(payment.bankNameKey),
-                  onCopy: () =>
-                      _copy(context, context.displayText(payment.bankNameKey)),
-                ),
-                SizedBox(height: AppSizes.h14),
-                CopyableInfoRow(
-                  label: context.tr('order_summary_iban'),
-                  value: payment.iban,
-                  onCopy: () => _copy(context, payment.iban),
-                ),
-                SizedBox(height: AppSizes.h14),
-                CopyableInfoRow(
-                  label: context.tr('order_summary_beneficiary'),
-                  value: context.displayText(payment.beneficiaryKey),
-                  onCopy: () =>
-                      _copy(context, context.displayText(payment.beneficiaryKey)),
-                ),
-                SizedBox(height: AppSizes.h14),
-                InfoNoteBubble(
-                  text: context.tr('order_summary_payment_note'),
-                ),
-              ],
-            ),
-          )
-        else
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(AppSizes.p16),
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(AppSizes.r16),
-            ),
-            child: Text(
-              context.tr(
-                selectedMethod == PaymentMethod.zainCash
-                    ? 'payment_method_zain_note'
-                    : 'payment_method_cliq_note',
-              ),
-              textAlign: TextAlign.center,
-              style: StylesManager.subtitleRegular(colors.subtitle).copyWith(
-                fontSize: AppSizes.sp13,
-                height: 1.45,
-              ),
-            ),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(AppSizes.p14),
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(AppSizes.r16),
           ),
+          child: Column(
+            children: [
+              if (selected != null && selected.rows.isNotEmpty)
+                for (var i = 0; i < selected.rows.length; i++) ...[
+                  if (i > 0) SizedBox(height: AppSizes.h14),
+                  CopyableInfoRow(
+                    label: selected.rows[i].isRawLabel
+                        ? selected.rows[i].labelKey
+                        : context.tr(selected.rows[i].labelKey),
+                    value: selected.rows[i].value,
+                    onCopy: () => _copy(context, selected.rows[i].value),
+                  ),
+                ]
+              else if (selectedMethod == PaymentMethod.bank ||
+                  ways.isEmpty && selected == null)
+                ..._legacyBankRows(context)
+              else
+                Text(
+                  context.tr(
+                    selectedMethod == PaymentMethod.zainCash
+                        ? 'payment_method_zain_note'
+                        : 'payment_method_cliq_note',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: StylesManager.subtitleRegular(colors.subtitle)
+                      .copyWith(
+                    fontSize: AppSizes.sp13,
+                    height: 1.45,
+                  ),
+                ),
+              SizedBox(height: AppSizes.h14),
+              InfoNoteBubble(
+                text: context.tr('order_summary_payment_note'),
+              ),
+            ],
+          ),
+        ),
       ],
     );
+  }
+
+  List<Widget> _legacyBankRows(BuildContext context) {
+    final rows = <Widget>[];
+    void addRow(String label, String value) {
+      if (value.trim().isEmpty) return;
+      if (rows.isNotEmpty) rows.add(SizedBox(height: AppSizes.h14));
+      rows.add(
+        CopyableInfoRow(
+          label: label,
+          value: value,
+          onCopy: () => _copy(context, value),
+        ),
+      );
+    }
+
+    addRow(
+      context.tr('order_summary_bank_name'),
+      context.displayText(payment.bankNameKey),
+    );
+    addRow(context.tr('order_summary_iban'), payment.iban);
+    addRow(
+      context.tr('order_summary_beneficiary'),
+      context.displayText(payment.beneficiaryKey),
+    );
+    return rows;
+  }
+
+  Widget _chipLeading(PaymentMethod type, bool selected) {
+    switch (type) {
+      case PaymentMethod.bank:
+        return Icon(
+          Icons.account_balance_rounded,
+          size: AppSizes.sp16,
+          color: selected ? ColorsManager.white : const Color(0xFF898A8A),
+        );
+      case PaymentMethod.zainCash:
+        return ClipOval(
+          child: Image.asset(
+            AssetsManager.zainLogo,
+            width: AppSizes.sp16,
+            height: AppSizes.sp16,
+            fit: BoxFit.cover,
+            matchTextDirection: false,
+          ),
+        );
+      case PaymentMethod.cliq:
+        return ClipOval(
+          child: Image.asset(
+            AssetsManager.cliqLogo,
+            width: AppSizes.sp16,
+            height: AppSizes.sp16,
+            fit: BoxFit.cover,
+            matchTextDirection: false,
+          ),
+        );
+    }
   }
 }
 
 class _PaymentMethodChip extends StatelessWidget {
   const _PaymentMethodChip({
-    required this.labelKey,
+    required this.label,
     required this.selected,
     required this.onTap,
-    this.icon,
     this.leading,
   });
 
-  final String labelKey;
+  final String label;
   final bool selected;
   final VoidCallback onTap;
-  final IconData? icon;
   final Widget? leading;
 
   @override
@@ -208,17 +272,10 @@ class _PaymentMethodChip extends StatelessWidget {
               if (leading != null) ...[
                 leading!,
                 SizedBox(width: AppSizes.p4),
-              ] else if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: AppSizes.sp16,
-                  color: selected ? ColorsManager.white : colors.subtitle,
-                ),
-                SizedBox(width: AppSizes.p4),
               ],
               Flexible(
                 child: Text(
-                  context.displayText(labelKey),
+                  label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: StylesManager.subtitleRegular(

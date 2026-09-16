@@ -1,4 +1,4 @@
-package com.example.elite_academy
+package com.eliteAcademy.app
 
 import android.os.Build
 import io.flutter.embedding.engine.plugins.FlutterPlugin

@@ -1,15 +1,17 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:elite_academy/core/error/failure_message.dart';
+import 'package:elite_academy/core/widgets/app_error_sheet.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/navigation/app_routes.dart';
+import 'package:elite_academy/core/network/token_storage.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/core/widgets/secondary_button.dart';
+import 'package:elite_academy/features/authentication/domain/entities/auth_session_entity.dart';
 import 'package:elite_academy/features/authentication/domain/usecases/guest_session_usecase.dart';
 import 'package:elite_academy/features/authentication/domain/usecases/login_usecase.dart';
 import 'package:elite_academy/features/authentication/domain/validators/auth_validators.dart';
@@ -37,6 +39,7 @@ class LoginView extends StatelessWidget {
     return BlocProvider(
       create: (context) => LoginCubit(
         loginUseCase: context.read<LoginUseCase>(),
+        tokenStorage: context.read<TokenStorage>(),
       ),
       child: _LoginBody(asGate: asGate),
     );
@@ -57,16 +60,90 @@ class _LoginBody extends StatelessWidget {
       listenWhen: (prev, next) =>
           prev.status != next.status && next.status == AuthStatus.error,
       listener: (context, state) {
-        final message = state.failure == null
-            ? null
-            : failureMessage(state.failure!);
-        if (message == null) return;
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
+        if (state.failure == null) return;
+        showFailurePopup(context, state.failure!);
       },
       child: AuthScaffold(
+        footer: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BlocBuilder<LoginCubit, LoginState>(
+              buildWhen: (p, n) => p.status != n.status,
+              builder: (context, state) {
+                return PrimaryButton(
+                  label: 'login_button'.tr(),
+                  isLoading: state.isLoading,
+                  onPressed: () async {
+                    final ok = await cubit.submit();
+                    if (!context.mounted || !ok) return;
+                    final session = context.read<LoginCubit>().state;
+                    final token = context.read<TokenStorage>().token ?? '';
+                    await context.read<SessionCubit>().applyAuthenticatedSession(
+                          AuthSessionEntity(
+                            token: token,
+                            user: session.user,
+                          ),
+                        );
+                    if (!context.mounted) return;
+                    if (asGate) {
+                      Navigator.of(context).pop(true);
+                      return;
+                    }
+                    Navigator.of(context).pushNamedAndRemoveUntil(
+                      AppRoutes.home,
+                      (_) => false,
+                    );
+                  },
+                );
+              },
+            ),
+            
+            if (!asGate) ...[
+              SizedBox(height: AppSizes.h24),
+              Text.rich(
+                TextSpan(
+                  style: StylesManager.subtitleRegular(colors.onSurface),
+                  children: [
+                    TextSpan(text: '${'no_account_prompt'.tr()} '),
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.baseline,
+                      baseline: TextBaseline.alphabetic,
+                      child: GestureDetector(
+                        onTap: () {
+                          Navigator.of(context).pushNamed(AppRoutes.register);
+                        },
+                        child: Text(
+                          'create_account'.tr(),
+                          style: StylesManager.subtitleRegular(
+                            colors.onSurface,
+                          ).copyWith(
+                            fontWeight: FontWeight.w700,
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                textAlign: TextAlign.center,
+              ),
+              SizedBox(height: AppSizes.h24),
+              SecondaryButton(
+                label: 'continue_as_guest'.tr(),
+                onPressed: () async {
+                  final guest = context.read<GuestSessionUseCase>();
+                  await guest();
+                  if (!context.mounted) return;
+                  context.read<SessionCubit>().setGuest();
+                  Navigator.of(context).pushNamedAndRemoveUntil(
+                    AppRoutes.home,
+                    (_) => false,
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
         body: Form(
           key: cubit.formKey,
           child: Column(
@@ -95,7 +172,7 @@ class _LoginBody extends StatelessWidget {
                 textInputAction: TextInputAction.next,
                 validator: AuthValidators.email,
                 autofillHints: const [AutofillHints.email],
-                suffixIcon: AppAssetIcon.field(
+                prefixIcon: AppAssetIcon.field(
                   AssetsManager.emailIcon,
                   color: colors.onSurface,
                 ),
@@ -142,80 +219,6 @@ class _LoginBody extends StatelessWidget {
                   ),
                 ],
               ),
-              SizedBox(height: AppSizes.h20),
-              BlocBuilder<LoginCubit, LoginState>(
-                buildWhen: (p, n) => p.status != n.status,
-                builder: (context, state) {
-                  return PrimaryButton(
-                    label: 'login_button'.tr(),
-                    isLoading: state.isLoading,
-                    onPressed: () async {
-                      final ok = await cubit.submit();
-                      if (!context.mounted || !ok) return;
-                      final session = context.read<LoginCubit>().state;
-                      await context.read<SessionCubit>().applyAuthenticatedUser(
-                            session.user,
-                          );
-                      if (!context.mounted) return;
-                      if (asGate) {
-                        Navigator.of(context).pop(true);
-                        return;
-                      }
-                      Navigator.of(context).pushNamedAndRemoveUntil(
-                        AppRoutes.home,
-                        (_) => false,
-                      );
-                    },
-                  );
-                },
-              ),
-              SizedBox(height: AppSizes.h14),
-              if (!asGate)
-                SecondaryButton(
-                  onPressed: () {
-                    Navigator.of(context).pushNamed(AppRoutes.register);
-                  },
-                  child: Text.rich(
-                    TextSpan(
-                      style: StylesManager.subtitleRegular(colors.onSurface),
-                      children: [
-                        TextSpan(text: '${'no_account_prompt'.tr()} '),
-                        TextSpan(
-                          text: 'create_account'.tr(),
-                          style: StylesManager.subtitleRegular(colors.onSurface)
-                              .copyWith(
-                            fontWeight: FontWeight.w700,
-                            decoration: TextDecoration.underline,
-                          ),
-                        ),
-                      ],
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              if (!asGate) ...[
-                SizedBox(height: AppSizes.h16),
-                TextButton(
-                  onPressed: () async {
-                    final guest = context.read<GuestSessionUseCase>();
-                    await guest();
-                    if (!context.mounted) return;
-                    context.read<SessionCubit>().setGuest();
-                    Navigator.of(context).pushNamedAndRemoveUntil(
-                      AppRoutes.home,
-                      (_) => false,
-                    );
-                  },
-                  child: Text(
-                    'continue_as_guest'.tr(),
-                    style: StylesManager.subtitleRegular(colors.onSurface)
-                        .copyWith(
-                      decoration: TextDecoration.underline,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         ),

@@ -92,7 +92,7 @@ class CourseCardsGridShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final crossAxisCount = AppSizes.isTablet || AppSizes.isDesktop ? 3 : 2;
+    final crossAxisCount = AppSizes.courseGridCrossAxisCount;
     final aspect = AppSizes.isMobile ? 0.70 : 0.76;
 
     return AppShimmer(
@@ -193,7 +193,7 @@ class CategoryGridShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final crossAxisCount = AppSizes.isTablet || AppSizes.isDesktop ? 4 : 3;
+    final crossAxisCount = AppSizes.categoryGridCrossAxisCount;
 
     return AppShimmer(
       child: GridView.builder(
@@ -1283,7 +1283,7 @@ class HomeContentShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final crossAxisCount = AppSizes.isTablet || AppSizes.isDesktop ? 3 : 2;
+    final crossAxisCount = AppSizes.courseGridCrossAxisCount;
     final aspect = AppSizes.isMobile ? 0.70 : 0.76;
 
     return AppShimmer(

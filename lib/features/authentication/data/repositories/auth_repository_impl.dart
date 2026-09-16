@@ -24,9 +24,11 @@ class AuthRepositoryImpl implements AuthRepository {
   }) async {
     try {
       final session = await _remote.login(email: email, password: password);
-      if (session.token.isNotEmpty) {
-        await _tokenStorage.saveToken(session.token);
+      if (session.token.trim().isEmpty) {
+        return const Err(UnauthorizedFailure());
       }
+      await _tokenStorage.saveToken(session.token);
+      await _tokenStorage.saveRole(session.user?.role);
       return Success(session);
     } on ApiException catch (e) {
       return Err(e.failure);
@@ -67,9 +69,10 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Result<AuthSessionEntity>> guestSession() async {
     try {
       final session = await _remote.guestSession();
-      if (session.token.isNotEmpty) {
-        await _tokenStorage.saveToken(session.token, isGuest: true);
+      if (session.token.trim().isEmpty) {
+        return const Err(UnauthorizedFailure());
       }
+      await _tokenStorage.saveToken(session.token, isGuest: true);
       return Success(session);
     } on ApiException catch (e) {
       return Err(e.failure);
@@ -79,9 +82,14 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Result<void>> logout() async {
+  Future<Result<void>> logout({String? deviceToken}) async {
     try {
-      await _remote.logout();
+      if (deviceToken != null && deviceToken.isNotEmpty) {
+        try {
+          await _remote.unregisterDeviceToken(token: deviceToken);
+        } catch (_) {}
+      }
+      await _remote.logout(deviceToken: deviceToken);
       await _tokenStorage.clear();
       return const Success(null);
     } on ApiException catch (e) {
@@ -89,6 +97,38 @@ class AuthRepositoryImpl implements AuthRepository {
       return Err(e.failure);
     } catch (e) {
       await _tokenStorage.clear();
+      return Err(UnknownFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Result<void>> registerDeviceToken({
+    required String token,
+    required String platform,
+    String? deviceId,
+  }) async {
+    try {
+      await _remote.registerDeviceToken(
+        token: token,
+        platform: platform,
+        deviceId: deviceId,
+      );
+      return const Success(null);
+    } on ApiException catch (e) {
+      return Err(e.failure);
+    } catch (e) {
+      return Err(UnknownFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Result<void>> unregisterDeviceToken({required String token}) async {
+    try {
+      await _remote.unregisterDeviceToken(token: token);
+      return const Success(null);
+    } on ApiException catch (e) {
+      return Err(e.failure);
+    } catch (e) {
       return Err(UnknownFailure(message: e.toString()));
     }
   }
@@ -115,6 +155,7 @@ class AuthRepositoryImpl implements AuthRepository {
       final token = result.token;
       if (token != null && token.isNotEmpty) {
         await _tokenStorage.saveToken(token);
+        await _tokenStorage.saveRole(result.user?.role);
       }
       return Success(result);
     } on ApiException catch (e) {
@@ -158,6 +199,7 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Result<UserEntity>> getCurrentUser() async {
     try {
       final user = await _remote.getCurrentUser();
+      await _tokenStorage.saveRole(user.role);
       return Success(user);
     } on ApiException catch (e) {
       return Err(e.failure);

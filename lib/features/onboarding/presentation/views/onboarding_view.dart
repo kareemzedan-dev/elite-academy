@@ -4,7 +4,6 @@ import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/features/onboarding/presentation/cubits/onboarding_cubit.dart';
 import 'package:elite_academy/features/onboarding/presentation/widgets/onboarding_body.dart';
-import 'package:elite_academy/features/onboarding/presentation/widgets/onboarding_page.dart';
 
 class OnboardingView extends StatelessWidget {
   const OnboardingView({
@@ -20,7 +19,7 @@ class OnboardingView extends StatelessWidget {
   Widget build(BuildContext context) {
     AppSizes.init(context);
     final colors = context.appColors;
-    // Navy header stays behind the fixed back button; white sheet starts below it.
+    // Navy header; white sheet starts below it.
     final headerHeight = (AppSizes.screenHeight * 0.2).clamp(
       AppSizes.h(72),
       AppSizes.h(120),
@@ -49,13 +48,6 @@ class OnboardingView extends StatelessWidget {
             OnboardingBody(
               headerHeight: headerHeight,
               onFinished: onFinished,
-            ),
-            OnboardingBackButton(
-              onPressed: () {
-                if (Navigator.of(context).canPop()) {
-                  Navigator.of(context).pop();
-                }
-              },
             ),
           ],
         ),

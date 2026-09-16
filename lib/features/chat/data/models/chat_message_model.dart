@@ -100,9 +100,11 @@ class ChatMessageModel extends ChatMessage {
     return ChatMessageModel(
       id: (json['_id'] ?? json['id'] ?? '').toString(),
       conversationId: json['conversationId']?.toString(),
-      sender: senderType == 'support'
-          ? ChatMessageSender.support
-          : ChatMessageSender.user,
+      sender: switch (senderType) {
+        'support' => ChatMessageSender.support,
+        'instructor' => ChatMessageSender.instructor,
+        _ => ChatMessageSender.user,
+      },
       senderId: json['senderId']?.toString(),
       text: text,
       attachment: attachment,

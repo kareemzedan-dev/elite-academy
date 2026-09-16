@@ -15,6 +15,7 @@ import 'package:elite_academy/features/home/domain/entities/category_item.dart';
 import 'package:elite_academy/features/home/domain/entities/continue_course.dart';
 import 'package:elite_academy/features/home/domain/entities/course_card_data.dart';
 import 'package:elite_academy/features/home/presentation/cubits/home_state.dart';
+import 'package:elite_academy/features/learning/domain/entities/course_enrollment_lookup.dart';
 import 'package:elite_academy/features/learning/domain/entities/enrollment_entity.dart';
 import 'package:elite_academy/features/learning/domain/usecases/get_enrollments_usecase.dart';
 
@@ -50,6 +51,11 @@ class HomeCubit extends Cubit<HomeState> {
   final TokenStorage _tokenStorage;
 
   Set<String> _favoriteIds = {};
+  CourseEnrollmentLookup _enrollmentLookup = CourseEnrollmentLookup.empty();
+  bool _isRefreshing = false;
+
+  CourseEnrollmentMatch? matchForCourse(String? courseId) =>
+      _enrollmentLookup.find(courseId);
 
   bool get _canUseStudentApis =>
       _tokenStorage.hasToken && !_tokenStorage.isGuest;
@@ -63,20 +69,107 @@ class HomeCubit extends Cubit<HomeState> {
     Color(0xFF4CAF7A),
   ];
 
-  Future<void> load() async {
-    emit(state.copyWith(isLoading: true));
+  Future<void> load() => _loadHome(silent: false);
 
-    final bannersResult = await _getBannersUseCase();
-    final categoriesResult = await _getCategoriesUseCase();
-    final featuredResult = await _getCoursesUseCase(section: 'featured');
-    final recommendedResult =
-        await _getCoursesUseCase(section: 'recommended');
+  /// Pull-to-refresh: refetch without replacing the screen with shimmer.
+  Future<void> refresh() => _loadHome(silent: true);
 
-    // Guest/public home: catalog only — never hit student enrollments/favorites.
-    if (!_canUseStudentApis) {
-      _favoriteIds = {};
+  Future<void> _loadHome({required bool silent}) async {
+    if (silent) {
+      if (_isRefreshing) {
+        debugPrint('[PullToRefresh][Home] skipped — already running');
+        return;
+      }
+      _isRefreshing = true;
+      debugPrint('[PullToRefresh][Home] started');
+    } else {
+      emit(state.copyWith(isLoading: true));
+    }
+
+    try {
+      final bannersFuture = _getBannersUseCase();
+      final categoriesFuture = _getCategoriesUseCase();
+      final featuredFuture = _getCoursesUseCase(section: 'featured');
+      final recommendedFuture = _getCoursesUseCase(section: 'recommended');
+      final bannersResult = await bannersFuture;
+      final categoriesResult = await categoriesFuture;
+      final featuredResult = await featuredFuture;
+      final recommendedResult = await recommendedFuture;
+
+      final catalogFailed = bannersResult.isFailure &&
+          categoriesResult.isFailure &&
+          featuredResult.isFailure &&
+          recommendedResult.isFailure;
+
+      // Guest/public home: catalog only — never hit student enrollments/favorites.
+      if (!_canUseStudentApis) {
+        if (!silent) {
+          _favoriteIds = {};
+          _enrollmentLookup = CourseEnrollmentLookup.empty();
+        }
+        final banners = bannersResult.fold(
+          onFailure: (_) => silent ? state.banners : const <BannerEntity>[],
+          onSuccess: (items) {
+            final sorted = List<BannerEntity>.from(items)
+              ..sort((a, b) => a.order.compareTo(b.order));
+            return sorted;
+          },
+        );
+        final categories = categoriesResult.fold(
+          onFailure: (_) => silent ? state.categories : const <CategoryItem>[],
+          onSuccess: (items) => items.take(4).map(_mapCategory).toList(),
+        );
+        final featured = featuredResult.fold(
+          onFailure: (_) => silent
+              ? _applyEnrollment(state.featuredCourses)
+              : const <CourseCardData>[],
+          onSuccess: (items) => items.map(_mapCourse).toList(),
+        );
+        final recommended = recommendedResult.fold(
+          onFailure: (_) => silent
+              ? _applyEnrollment(state.recommendedCourses)
+              : const <CourseCardData>[],
+          onSuccess: (items) => items.map(_mapCourse).toList(),
+        );
+
+        if (silent && catalogFailed) {
+          debugPrint('[PullToRefresh][Home] failed: catalog requests failed');
+          return;
+        }
+
+        emit(
+          state.copyWith(
+            banners: banners,
+            bannerIndex: silent ? state.bannerIndex : 0,
+            categories: categories,
+            featuredCourses: featured,
+            recommendedCourses: recommended,
+            clearContinueCourse: !silent,
+            isLoading: false,
+          ),
+        );
+        if (silent) debugPrint('[PullToRefresh][Home] success');
+        return;
+      }
+
+      final enrollmentsFuture = _getEnrollmentsUseCase();
+      final favoritesFuture = _getFavoritesUseCase();
+      final enrollmentsResult = await enrollmentsFuture;
+      final favoritesResult = await favoritesFuture;
+
+      _favoriteIds = favoritesResult.fold(
+        onFailure: (_) => silent ? _favoriteIds : <String>{},
+        onSuccess: (items) =>
+            items.map((e) => e.id).where((id) => id.isNotEmpty).toSet(),
+      );
+      _enrollmentLookup = enrollmentsResult.fold(
+        onFailure: (_) =>
+            silent ? _enrollmentLookup : CourseEnrollmentLookup.empty(),
+        onSuccess: CourseEnrollmentLookup.fromEnrollments,
+      );
+
       final banners = bannersResult.fold(
-        onFailure: (_) => const <BannerEntity>[],
+        onFailure: (_) => silent ? state.banners : const <BannerEntity>[],
         onSuccess: (items) {
           final sorted = List<BannerEntity>.from(items)
             ..sort((a, b) => a.order.compareTo(b.order));
@@ -84,77 +177,57 @@ class HomeCubit extends Cubit<HomeState> {
         },
       );
       final categories = categoriesResult.fold(
-        onFailure: (_) => const <CategoryItem>[],
+        onFailure: (_) => silent ? state.categories : const <CategoryItem>[],
         onSuccess: (items) => items.take(4).map(_mapCategory).toList(),
       );
       final featured = featuredResult.fold(
-        onFailure: (_) => const <CourseCardData>[],
+        onFailure: (_) => silent
+            ? _applyEnrollment(state.featuredCourses)
+            : const <CourseCardData>[],
         onSuccess: (items) => items.map(_mapCourse).toList(),
       );
       final recommended = recommendedResult.fold(
-        onFailure: (_) => const <CourseCardData>[],
+        onFailure: (_) => silent
+            ? _applyEnrollment(state.recommendedCourses)
+            : const <CourseCardData>[],
         onSuccess: (items) => items.map(_mapCourse).toList(),
       );
+      final continueCourse = enrollmentsResult.fold(
+        onFailure: (_) => silent ? state.continueCourse : null,
+        onSuccess: _mapContinueCourse,
+      );
+
+      if (silent &&
+          catalogFailed &&
+          enrollmentsResult.isFailure &&
+          favoritesResult.isFailure) {
+        debugPrint('[PullToRefresh][Home] failed: all home requests failed');
+        return;
+      }
+
       emit(
         state.copyWith(
           banners: banners,
-          bannerIndex: 0,
+          bannerIndex: silent ? state.bannerIndex : 0,
           categories: categories,
           featuredCourses: featured,
           recommendedCourses: recommended,
-          clearContinueCourse: true,
+          continueCourse: continueCourse,
+          clearContinueCourse: enrollmentsResult.isSuccess &&
+              continueCourse == null,
           isLoading: false,
         ),
       );
-      return;
+      if (silent) debugPrint('[PullToRefresh][Home] success');
+    } catch (e) {
+      if (silent) {
+        debugPrint('[PullToRefresh][Home] failed: $e');
+      } else if (!isClosed) {
+        emit(state.copyWith(isLoading: false));
+      }
+    } finally {
+      if (silent) _isRefreshing = false;
     }
-
-    final enrollmentsResult = await _getEnrollmentsUseCase();
-    final favoritesResult = await _getFavoritesUseCase();
-
-    _favoriteIds = favoritesResult.fold(
-      onFailure: (_) => <String>{},
-      onSuccess: (items) =>
-          items.map((e) => e.id).where((id) => id.isNotEmpty).toSet(),
-    );
-
-    final banners = bannersResult.fold(
-      onFailure: (_) => const <BannerEntity>[],
-      onSuccess: (items) {
-        final sorted = List<BannerEntity>.from(items)
-          ..sort((a, b) => a.order.compareTo(b.order));
-        return sorted;
-      },
-    );
-    final categories = categoriesResult.fold(
-      onFailure: (_) => const <CategoryItem>[],
-      onSuccess: (items) => items.take(4).map(_mapCategory).toList(),
-    );
-    final featured = featuredResult.fold(
-      onFailure: (_) => const <CourseCardData>[],
-      onSuccess: (items) => items.map(_mapCourse).toList(),
-    );
-    final recommended = recommendedResult.fold(
-      onFailure: (_) => const <CourseCardData>[],
-      onSuccess: (items) => items.map(_mapCourse).toList(),
-    );
-    final continueCourse = enrollmentsResult.fold(
-      onFailure: (_) => null,
-      onSuccess: _mapContinueCourse,
-    );
-
-    emit(
-      state.copyWith(
-        banners: banners,
-        bannerIndex: 0,
-        categories: categories,
-        featuredCourses: featured,
-        recommendedCourses: recommended,
-        continueCourse: continueCourse,
-        clearContinueCourse: continueCourse == null,
-        isLoading: false,
-      ),
-    );
   }
 
   Future<void> toggleFavorite(CourseCardData course) async {
@@ -259,17 +332,38 @@ class HomeCubit extends Cubit<HomeState> {
   }
 
   CourseCardData _mapCourse(CourseEntity entity) {
-    return CourseCardData(
-      id: entity.id,
-      titleKey: entity.title,
-      imageAsset: entity.thumbnailUrl?.trim() ?? '',
-      rating: entity.ratingAvg,
-      reviews: entity.ratingCount.toDouble(),
-      price: entity.price.toStringAsFixed(2),
-      isBestSeller: entity.isFeatured,
-      categoryId: entity.categoryId,
-      isFavorite: _favoriteIds.contains(entity.id),
+    return _withEnrollment(
+      CourseCardData(
+        id: entity.id,
+        titleKey: entity.title,
+        imageAsset: entity.thumbnailUrl?.trim() ?? '',
+        rating: entity.ratingAvg,
+        reviews: entity.ratingCount.toDouble(),
+        price: entity.price.toStringAsFixed(2),
+        isBestSeller: entity.isFeatured,
+        categoryId: entity.categoryId,
+        isFavorite: _favoriteIds.contains(entity.id),
+      ),
     );
+  }
+
+  List<CourseCardData> _applyEnrollment(List<CourseCardData> courses) {
+    return courses.map(_withEnrollment).toList();
+  }
+
+  CourseCardData _withEnrollment(CourseCardData course) {
+    final match = _enrollmentLookup.find(course.id);
+    final mapped = course.copyWith(
+      isEnrolled: match != null,
+      isCompleted: match?.isCompleted ?? false,
+      enrollmentId: match?.enrollmentId,
+      clearEnrollmentId: match == null,
+    );
+    debugPrint('[CourseEnrollmentUI] courseId=${mapped.id}');
+    debugPrint('[CourseEnrollmentUI] enrolled=${mapped.isEnrolled}');
+    debugPrint('[CourseEnrollmentUI] completed=${mapped.isCompleted}');
+    debugPrint('[CourseEnrollmentUI] CTA=${mapped.debugCtaLabel}');
+    return mapped;
   }
 
   void updateSearch(String value) {

@@ -11,11 +11,28 @@ class LearningRepositoryImpl implements LearningRepository {
       : _remote = remote;
 
   final LearningRemoteDataSource _remote;
+  List<EnrollmentEntity>? _enrollmentsCache;
+  DateTime? _enrollmentsCachedAt;
+  static const _enrollmentsTtl = Duration(seconds: 8);
+
+  void invalidateEnrollmentsCache() {
+    _enrollmentsCache = null;
+    _enrollmentsCachedAt = null;
+  }
 
   @override
   Future<Result<List<EnrollmentEntity>>> getEnrollments() async {
+    final cached = _enrollmentsCache;
+    final cachedAt = _enrollmentsCachedAt;
+    if (cached != null &&
+        cachedAt != null &&
+        DateTime.now().difference(cachedAt) < _enrollmentsTtl) {
+      return Success(cached);
+    }
     try {
       final enrollments = await _remote.getEnrollments();
+      _enrollmentsCache = enrollments;
+      _enrollmentsCachedAt = DateTime.now();
       return Success(enrollments);
     } on ApiException catch (e) {
       return Err(e.failure);
@@ -60,6 +77,7 @@ class LearningRepositoryImpl implements LearningRepository {
         isCompleted: isCompleted,
         lastPositionSeconds: lastPositionSeconds,
       );
+      invalidateEnrollmentsCache();
       return const Success(null);
     } on ApiException catch (e) {
       return Err(e.failure);

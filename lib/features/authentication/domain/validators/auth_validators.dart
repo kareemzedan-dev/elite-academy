@@ -42,7 +42,7 @@ class AuthValidators {
     final requiredError = requiredField(value);
     if (requiredError != null) return requiredError;
     final digits = value!.replaceAll(RegExp(r'\D'), '');
-    if (digits.length < 9 || digits.length > 10) {
+    if (digits.length < 7 || digits.length > 15) {
       return 'validation_phone'.tr();
     }
     return null;

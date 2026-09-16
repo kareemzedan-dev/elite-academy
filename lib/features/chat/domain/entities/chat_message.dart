@@ -1,6 +1,6 @@
 import 'package:elite_academy/features/chat/domain/entities/chat_attachment.dart';
 
-enum ChatMessageSender { user, support }
+enum ChatMessageSender { user, support, instructor }
 
 /// Local + server delivery lifecycle for a chat bubble.
 enum ChatDeliveryStatus { sending, sent, delivered, seen, failed }

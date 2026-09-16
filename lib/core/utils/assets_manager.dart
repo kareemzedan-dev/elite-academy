@@ -33,8 +33,9 @@ class AssetsManager {
   static const String coursePlaceholderLanguages = '$_images/service3.png';
   static const String coursePlaceholderMathematics = '$_images/service2.png';
 
-  // Flags
+  // Flags (Arabic language uses the Jordan flag — الأردن)
   static const String flagArabic = '$_icons/flag_arabic.svg';
+  static const String flagJordan = flagArabic;
   static const String flagEnglish = '$_icons/flag_english.svg';
 
   // Auth / shared icons
@@ -101,8 +102,8 @@ class AssetsManager {
   static const String downloadIcon = '$_icons/ci_download.svg';
   static const String teacherAvatar = '$_images/teacher_avatar.png';
   static const String userAvatar = '$_images/user_avatar.png';
-  /// Lesson player video thumbnail.
-  static const String videoThum = '$_icons/video_thum.png';
+  /// Default poster when a lesson/chat video has no API or Bunny thumbnail.
+  static const String videoThum = coursePlaceholderDesign;
 
   // Checkout / orders
   static const String uploadIcon = '$_icons/upload.svg';

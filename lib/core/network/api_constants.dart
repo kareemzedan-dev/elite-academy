@@ -1,8 +1,11 @@
 class ApiConstants {
   ApiConstants._();
 
-  static const String baseUrl =
-      'https://elite-academy-production-e693.up.railway.app';
+  /// Public marketing / share site.
+  static const String websiteUrl = 'https://elite-academia.site';
+
+  /// REST + Socket.IO origin (do not include `/health` — that is only a probe).
+  static const String baseUrl = 'https://api.elite-academia.site';
 
   static const String apiPrefix = '/api';
 
@@ -10,7 +13,8 @@ class ApiConstants {
   static const String authLogin = '$apiPrefix/auth/login';
   static const String authRegister = '$apiPrefix/auth/register';
   static const String authGuest = '$apiPrefix/auth/guest';
-  static const String authLogout = '$apiPrefix/auth/logout';
+	static const String authLogout = '$apiPrefix/auth/logout';
+  static const String authDeviceTokens = '$apiPrefix/auth/device-tokens';
   static const String authForgotPassword = '$apiPrefix/auth/forgot-password';
   static const String authVerifyOtp = '$apiPrefix/auth/verify-otp';
   static const String authResendOtp = '$apiPrefix/auth/resend-otp';
@@ -120,6 +124,23 @@ class ApiConstants {
   static String studentNotificationRead(String id) =>
       '$apiPrefix/student/notifications/$id/read';
 
+  static const String instructorNotifications =
+      '$apiPrefix/instructor/notifications';
+  static const String instructorNotificationsUnreadCount =
+      '$apiPrefix/instructor/notifications/unread-count';
+  static const String instructorNotificationsReadAll =
+      '$apiPrefix/instructor/notifications/read-all';
+  static String instructorNotificationRead(String id) =>
+      '$apiPrefix/instructor/notifications/$id/read';
+
+  static const String adminNotifications = '$apiPrefix/admin/notifications';
+  static const String adminNotificationsUnreadCount =
+      '$apiPrefix/admin/notifications/unread-count';
+  static const String adminNotificationsReadAll =
+      '$apiPrefix/admin/notifications/read-all';
+  static String adminNotificationRead(String id) =>
+      '$apiPrefix/admin/notifications/$id/read';
+
   // Chat
   static const String studentChatConversation =
       '$apiPrefix/student/chat/conversation';
@@ -137,6 +158,26 @@ class ApiConstants {
       '$apiPrefix/student/chat/conversation/attachments/audio';
   static const String studentChatVoice =
       '$apiPrefix/student/chat/conversation/voice';
+  static const String studentChatInstructorConversations =
+      '$apiPrefix/student/chat/instructor-conversations';
+  static String studentChatInstructorMessages(String id) =>
+      '$studentChatInstructorConversations/$id/messages';
+  static String studentChatInstructorRead(String id) =>
+      '$studentChatInstructorConversations/$id/read';
+  static String studentChatInstructorAttachment(String id, String kind) =>
+      '$studentChatInstructorConversations/$id/attachments/$kind';
+  static String studentChatInstructorVoice(String id) =>
+      '$studentChatInstructorConversations/$id/voice';
+  static const String studentChatServiceConversations =
+      '$apiPrefix/student/chat/service-conversations';
+  static String studentChatServiceMessages(String id) =>
+      '$studentChatServiceConversations/$id/messages';
+  static String studentChatServiceRead(String id) =>
+      '$studentChatServiceConversations/$id/read';
+  static String studentChatServiceAttachment(String id, String kind) =>
+      '$studentChatServiceConversations/$id/attachments/$kind';
+  static String studentChatServiceVoice(String id) =>
+      '$studentChatServiceConversations/$id/voice';
 
   /// Socket.IO origin (no `/api` prefix).
   static String get socketBaseUrl {

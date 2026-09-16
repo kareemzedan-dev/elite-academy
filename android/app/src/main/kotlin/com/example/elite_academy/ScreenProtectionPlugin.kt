@@ -1,4 +1,4 @@
-package com.example.elite_academy
+package com.eliteAcademy.app
 
 import android.app.Activity
 import android.view.WindowManager

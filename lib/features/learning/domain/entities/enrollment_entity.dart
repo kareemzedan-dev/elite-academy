@@ -39,6 +39,9 @@ class EnrollmentCourseInfo {
     this.aboutDescription,
     this.lecturesCount,
     this.hoursCount,
+    this.instructorId,
+    this.instructorName,
+    this.instructorAvatarUrl,
   });
 
   final String id;
@@ -49,6 +52,9 @@ class EnrollmentCourseInfo {
   final String? aboutDescription;
   final int? lecturesCount;
   final int? hoursCount;
+  final String? instructorId;
+  final String? instructorName;
+  final String? instructorAvatarUrl;
 }
 
 enum CurriculumItemType { lesson, quiz, assignment }
@@ -63,6 +69,10 @@ class CurriculumItemEntity {
     this.locked = false,
     this.isCompleted = false,
     this.subtitle,
+    this.thumbnailUrl,
+    this.videoUrl,
+    this.quizId,
+    this.assignmentId,
   });
 
   final String id;
@@ -73,6 +83,10 @@ class CurriculumItemEntity {
   final bool locked;
   final bool isCompleted;
   final String? subtitle;
+  final String? thumbnailUrl;
+  final String? videoUrl;
+  final String? quizId;
+  final String? assignmentId;
 }
 
 class CurriculumSectionEntity {

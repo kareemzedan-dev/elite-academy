@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/error/failures.dart';
+import 'package:elite_academy/core/utils/pull_to_refresh.dart';
 import 'package:elite_academy/features/catalog/domain/entities/course_entity.dart';
 import 'package:elite_academy/features/favorites/domain/usecases/get_favorites_usecase.dart';
 import 'package:elite_academy/features/favorites/domain/usecases/remove_favorite_usecase.dart';
@@ -79,21 +81,49 @@ class FavoritesCubit extends Cubit<FavoritesState> {
 
   final GetFavoritesUseCase _getFavoritesUseCase;
   final RemoveFavoriteUseCase _removeFavoriteUseCase;
+  bool _refreshing = false;
 
   Future<void> load() async {
     emit(const FavoritesLoading());
+    await _fetchFavorites(silent: false);
+  }
 
+  Future<void> refresh() {
+    return runPullToRefresh(
+      screen: 'Favorites',
+      isBusy: () => _refreshing,
+      setBusy: (busy) => _refreshing = busy,
+      action: () => _fetchFavorites(silent: true),
+    );
+  }
+
+  Future<bool> _fetchFavorites({required bool silent}) async {
+    final previous = silent && state is FavoritesLoaded
+        ? state as FavoritesLoaded
+        : null;
     final result = await _getFavoritesUseCase();
 
-    result.fold(
-      onFailure: (failure) => emit(FavoritesError(failure: failure)),
+    return result.fold(
+      onFailure: (failure) {
+        if (silent) {
+          debugPrint('[PullToRefresh][Favorites] failed: $failure');
+          return false;
+        }
+        emit(FavoritesError(failure: failure));
+        return false;
+      },
       onSuccess: (courses) {
         if (courses.isEmpty) {
           emit(const FavoritesEmpty());
         } else {
           final cardData = courses.map(_mapCourseToCardData).toList();
-          emit(FavoritesLoaded(courses: cardData));
+          emit(FavoritesLoaded(
+            courses: cardData,
+            query: previous?.query ?? '',
+            removingIds: previous?.removingIds ?? const {},
+          ));
         }
+        return true;
       },
     );
   }

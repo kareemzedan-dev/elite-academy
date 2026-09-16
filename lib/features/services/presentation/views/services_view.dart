@@ -6,6 +6,7 @@ import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
 import 'package:elite_academy/features/home/presentation/widgets/home_header.dart';
 import 'package:elite_academy/features/services/domain/usecases/get_services_usecase.dart';
@@ -64,7 +65,10 @@ class _ServicesBody extends StatelessWidget {
               child: state.isLoading
                   ? const ServicesGridShimmer()
                   : state.hasError
-                      ? Center(
+                      ? AppPullRefresh.fill(
+                          onRefresh: () =>
+                              context.read<ServicesCubit>().refresh(),
+                          child: Center(
                           child: Padding(
                             padding: EdgeInsets.all(AppSizes.p24),
                             child: Column(
@@ -83,17 +87,26 @@ class _ServicesBody extends StatelessWidget {
                               ],
                             ),
                           ),
+                          ),
                         )
                       : state.isEmpty
-                          ? Center(
+                          ? AppPullRefresh.fill(
+                              onRefresh: () =>
+                                  context.read<ServicesCubit>().refresh(),
+                              child: Center(
                               child: Text(
                                 context.tr('orders_empty_title'),
                                 style: StylesManager.subtitleRegular(
                                   colors.subtitle,
                                 ),
                               ),
+                              ),
                             )
-                          : CustomScrollView(
+                          : AppPullRefresh(
+                              onRefresh: () =>
+                                  context.read<ServicesCubit>().refresh(),
+                              child: CustomScrollView(
+                              physics: const AlwaysScrollableScrollPhysics(),
                               slivers: [
                                 SliverToBoxAdapter(
                                   child: Padding(
@@ -207,6 +220,7 @@ class _ServicesBody extends StatelessWidget {
                                   },
                                 ),
                               ],
+                            ),
                             ),
             ),
           ),

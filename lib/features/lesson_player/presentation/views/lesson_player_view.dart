@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/error/failure_message.dart';
+import 'package:elite_academy/core/widgets/app_error_sheet.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/security/screen_protection_service.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
@@ -18,6 +19,7 @@ import 'package:elite_academy/features/lesson_player/domain/entities/lesson_play
 import 'package:elite_academy/features/lesson_player/domain/entities/lesson_player_nav_target.dart';
 import 'package:elite_academy/features/lesson_player/presentation/cubits/lesson_player_cubit.dart';
 import 'package:elite_academy/features/lesson_player/presentation/lesson_player_navigation.dart';
+import 'package:elite_academy/features/lesson_player/presentation/widgets/lesson_assessment_actions.dart';
 import 'package:elite_academy/features/lesson_player/presentation/widgets/lesson_player_nav_bar.dart';
 import 'package:elite_academy/features/lesson_player/presentation/widgets/lesson_player_tabs.dart';
 import 'package:elite_academy/features/lesson_player/presentation/widgets/lesson_player_tabs_content.dart';
@@ -182,9 +184,7 @@ class _LessonPlayerBodyState extends State<_LessonPlayerBody>
         if (state is! LessonPlayerReady) return;
         final failure = state.noteFailure ?? state.questionFailure;
         if (failure == null) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failureMessage(failure))),
-        );
+        showFailurePopup(context, failure);
       },
       child: Scaffold(
         backgroundColor: pageBg,
@@ -256,6 +256,12 @@ class _LessonPlayerBodyState extends State<_LessonPlayerBody>
                               positionLabel: state.positionLabel,
                             ),
                           ),
+                          if (lessonQuizNavTarget(state.data) != null ||
+                              lessonAssignmentNavTarget(state.data) !=
+                                  null) ...[
+                            SizedBox(height: AppSizes.h14),
+                            LessonAssessmentActions(data: state.data),
+                          ],
                           SizedBox(height: AppSizes.h14),
                           LessonPlayerTabs(
                             selected: state.tab,

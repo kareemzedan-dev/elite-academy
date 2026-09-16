@@ -228,3 +228,114 @@ Map<String, dynamic>? _asMap(dynamic value) {
   if (value is Map) return Map<String, dynamic>.from(value);
   return null;
 }
+
+/// Bunny Stream poster: `{cdn}/{videoGuid}/thumbnail.jpg`.
+String? deriveBunnyThumbnailUrl(String? raw) {
+  final value = raw?.trim() ?? '';
+  if (value.isEmpty) return null;
+  final uri = Uri.tryParse(value);
+  if (uri == null || !uri.hasScheme) return null;
+  final host = uri.host.toLowerCase();
+  final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+  if (segments.isEmpty) return null;
+
+  if (host.contains('mediadelivery.net') &&
+      segments.length >= 3 &&
+      (segments.first.toLowerCase() == 'embed' ||
+          segments.first.toLowerCase() == 'play')) {
+    return uri
+        .replace(
+          path: '/${segments[1]}/${segments[2]}/thumbnail.jpg',
+          queryParameters: const <String, String>{},
+        )
+        .toString()
+        .replaceFirst(RegExp(r'\?$'), '');
+  }
+
+  if (_isBunnyCdnHost(host) && _looksLikeGuid(segments.first)) {
+    return uri
+        .replace(
+          path: '/${segments.first}/thumbnail.jpg',
+          queryParameters: const <String, String>{},
+        )
+        .toString()
+        .replaceFirst(RegExp(r'\?$'), '');
+  }
+  return null;
+}
+
+/// API poster, then Bunny CDN poster, then [fallbackAsset].
+String resolveVideoThumbnail({
+  String? apiThumbnail,
+  String? videoUrl,
+  String? bunnyVideoId,
+  int? bunnyLibraryId,
+  String? embedUrl,
+  String fallbackAsset = 'assets/icons/video_thum.png',
+}) {
+  final api = apiThumbnail?.trim();
+  if (api != null && api.isNotEmpty && api.toLowerCase() != 'null') {
+    return resolveLessonVideoUrl(api) ?? api;
+  }
+
+  final derived =
+      deriveBunnyThumbnailUrl(videoUrl) ?? deriveBunnyThumbnailUrl(embedUrl);
+  if (derived != null) return derived;
+
+  final guid = (bunnyVideoId ?? '').trim();
+  final library = bunnyLibraryId ?? 0;
+  if (guid.isNotEmpty && library > 0) {
+    return 'https://iframe.mediadelivery.net/$library/$guid/thumbnail.jpg';
+  }
+
+  return fallbackAsset;
+}
+
+/// Reads lesson JSON (flat or nested `video` / `lesson`) and always returns a poster src.
+String parseLessonThumbnailFromMap(Map<String, dynamic>? json) {
+  if (json == null || json.isEmpty) {
+    return resolveVideoThumbnail();
+  }
+  final videoMap = _asMap(json['video']);
+  final nestedLesson = _asMap(json['lesson']);
+  final bunnyMap = _asMap(json['bunny'] ?? json['bunnyStream']);
+  return resolveVideoThumbnail(
+    apiThumbnail: _firstNonEmpty([
+      json['thumbnailUrl']?.toString(),
+      json['posterUrl']?.toString(),
+      json['poster']?.toString(),
+      videoMap?['thumbnailUrl']?.toString(),
+      videoMap?['thumbnail']?.toString(),
+      videoMap?['poster']?.toString(),
+      bunnyMap?['thumbnailUrl']?.toString(),
+      bunnyMap?['thumbnail']?.toString(),
+      nestedLesson?['thumbnailUrl']?.toString(),
+    ]),
+    videoUrl: _firstNonEmpty([
+      json['videoUrl']?.toString(),
+      json['video_url']?.toString(),
+      videoMap?['signedPlaylistUrl']?.toString(),
+      videoMap?['playlistUrl']?.toString(),
+      videoMap?['url']?.toString(),
+      nestedLesson?['videoUrl']?.toString(),
+    ]),
+    bunnyVideoId: _firstNonEmpty([
+      json['bunnyVideoId']?.toString(),
+      videoMap?['videoId']?.toString(),
+      videoMap?['videoGuid']?.toString(),
+      bunnyMap?['videoId']?.toString(),
+      nestedLesson?['bunnyVideoId']?.toString(),
+    ]),
+    bunnyLibraryId: _firstPositiveInt([
+      json['bunnyLibraryId'],
+      videoMap?['libraryId'],
+      bunnyMap?['libraryId'],
+    ]),
+    embedUrl: _firstNonEmpty([
+      json['embedUrl']?.toString(),
+      videoMap?['embedUrl']?.toString(),
+      bunnyMap?['embedUrl']?.toString(),
+      nestedLesson?['embedUrl']?.toString(),
+    ]),
+  );
+}

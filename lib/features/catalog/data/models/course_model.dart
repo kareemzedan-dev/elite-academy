@@ -1,3 +1,4 @@
+import 'package:elite_academy/core/utils/mongo_id.dart';
 import 'package:elite_academy/features/catalog/domain/entities/course_entity.dart';
 
 class CourseModel extends CourseEntity {
@@ -17,11 +18,12 @@ class CourseModel extends CourseEntity {
   });
 
   factory CourseModel.fromJson(Map<String, dynamic> json) {
+    final categoryId = extractMongoId(json['categoryId']);
     return CourseModel(
-      id: (json['_id'] ?? json['id'] ?? '').toString(),
+      id: extractMongoId(json['_id'] ?? json['id']),
       title: (json['title'] ?? '').toString(),
       slug: json['slug']?.toString(),
-      categoryId: json['categoryId']?.toString(),
+      categoryId: categoryId.isEmpty ? null : categoryId,
       price: _asDouble(json['price']),
       currency: (json['currency'] ?? 'JOD').toString(),
       ratingAvg: _asDouble(json['ratingAvg']),

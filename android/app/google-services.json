@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "681093422940",
+    "project_id": "elite-academy-37154",
+    "storage_bucket": "elite-academy-37154.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:681093422940:android:8dc1a794800925455beb99",
+        "android_client_info": {
+          "package_name": "com.eliteAcademy.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBNIkvn2Lu47NAHKQ6Iarw81qHAX0DhUGs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -19,7 +19,15 @@ abstract class AuthRemoteDataSource {
 
   Future<AuthSessionEntity> guestSession();
 
-  Future<void> logout();
+  Future<void> logout({String? deviceToken});
+
+  Future<void> registerDeviceToken({
+    required String token,
+    required String platform,
+    String? deviceId,
+  });
+
+  Future<void> unregisterDeviceToken({required String token});
 
   Future<void> forgotPassword({required String email});
 

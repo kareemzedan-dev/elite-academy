@@ -14,12 +14,14 @@ class UploadReceiptState extends Equatable {
     this.isSubmitting = false,
     this.errorKey,
     this.failure,
+    this.createdOrderId,
   });
 
   final XFile? receipt;
   final bool isSubmitting;
   final String? errorKey;
   final Failure? failure;
+  final String? createdOrderId;
 
   bool get hasReceipt => receipt != null;
   bool get canSubmit => hasReceipt && !isSubmitting;
@@ -29,6 +31,7 @@ class UploadReceiptState extends Equatable {
     bool? isSubmitting,
     String? errorKey,
     Failure? failure,
+    String? createdOrderId,
     bool clearReceipt = false,
     bool clearError = false,
   }) {
@@ -37,12 +40,13 @@ class UploadReceiptState extends Equatable {
       isSubmitting: isSubmitting ?? this.isSubmitting,
       errorKey: clearError ? null : (errorKey ?? this.errorKey),
       failure: clearError ? null : (failure ?? this.failure),
+      createdOrderId: createdOrderId ?? this.createdOrderId,
     );
   }
 
   @override
   List<Object?> get props =>
-      [receipt?.path, isSubmitting, errorKey, failure];
+      [receipt?.path, isSubmitting, errorKey, failure, createdOrderId];
 }
 
 /// Final confirmation step: create order + upload receipt in one explicit submit.
@@ -68,6 +72,10 @@ class UploadReceiptCubit extends Cubit<UploadReceiptState> {
   final OrderSummaryData draft;
   final PaymentMethod paymentMethod;
   final ImagePicker _picker;
+
+  void attachReceipt(XFile file) {
+    emit(state.copyWith(receipt: file, clearError: true));
+  }
 
   Future<void> pickReceipt() async {
     emit(state.copyWith(clearError: true));
@@ -102,7 +110,9 @@ class UploadReceiptCubit extends Cubit<UploadReceiptState> {
       return false;
     }
 
-    final needsCreate = draft.orderId == null || draft.orderId!.isEmpty;
+    final needsCreate = (state.createdOrderId == null ||
+            state.createdOrderId!.isEmpty) &&
+        (draft.orderId == null || draft.orderId!.isEmpty);
     if (needsCreate) {
       if (draft.isService) {
         if (draft.serviceId == null || draft.serviceId!.isEmpty) {
@@ -122,7 +132,7 @@ class UploadReceiptCubit extends Cubit<UploadReceiptState> {
     debugPrint('[OrderFlow] Validation passed');
     emit(state.copyWith(isSubmitting: true, clearError: true));
 
-    var orderId = draft.orderId?.trim() ?? '';
+    var orderId = (state.createdOrderId ?? draft.orderId)?.trim() ?? '';
 
     if (orderId.isEmpty) {
       debugPrint('[OrderFlow] Creating order → POST');
@@ -132,6 +142,7 @@ class UploadReceiptCubit extends Cubit<UploadReceiptState> {
         serviceId: draft.isService ? draft.serviceId : null,
         requestFields: draft.requestFields,
         couponCode: draft.couponCode,
+        attachment: draft.attachment,
       );
 
       final created = createResult.fold(
@@ -143,6 +154,7 @@ class UploadReceiptCubit extends Cubit<UploadReceiptState> {
       );
       if (created == null) return false;
       orderId = created.id;
+      emit(state.copyWith(createdOrderId: orderId, isSubmitting: true));
       debugPrint(
         '[OrderFlow] Order created successfully id=$orderId',
       );

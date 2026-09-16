@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -13,6 +15,7 @@ import 'package:elite_academy/core/widgets/user_avatar.dart';
 import 'package:elite_academy/features/authentication/presentation/cubits/session_cubit.dart';
 import 'package:elite_academy/features/authentication/presentation/cubits/session_state.dart';
 import 'package:elite_academy/features/home/presentation/views/home_view.dart';
+import 'package:elite_academy/features/notifications/presentation/notification_router.dart';
 import 'package:elite_academy/features/home/presentation/views/shell_tab_navigator.dart';
 import 'package:elite_academy/features/learning/presentation/views/learning_view.dart';
 import 'package:elite_academy/features/orders/presentation/views/orders_view.dart';
@@ -20,14 +23,30 @@ import 'package:elite_academy/features/profile/presentation/views/profile_view.d
 import 'package:elite_academy/features/services/presentation/views/services_view.dart';
 
 class MainShellView extends StatefulWidget {
-  const MainShellView({super.key});
+  const MainShellView({super.key, this.initialTab = 0});
+
+  final int initialTab;
 
   @override
   State<MainShellView> createState() => _MainShellViewState();
 }
 
 class _MainShellViewState extends State<MainShellView> {
-  int _index = 0;
+  late int _index = widget.initialTab.clamp(0, 4);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(NotificationRouter.onShellReady());
+    });
+  }
+
+  @override
+  void dispose() {
+    NotificationRouter.onShellDisposed();
+    super.dispose();
+  }
 
   static const _protectedTabs = <int, AuthPromptReason>{
     1: AuthPromptReason.learning,
@@ -77,7 +96,13 @@ class _MainShellViewState extends State<MainShellView> {
             return IndexedStack(
               index: safeIndex,
               children: [
-                const HomeView(),
+                HomeView(
+                  key: ValueKey<String>(
+                    student
+                        ? 'student-${session.user?.id ?? 'pending'}'
+                        : 'guest',
+                  ),
+                ),
                 student ? const LearningView() : const SizedBox.shrink(),
                 const ServicesView(),
                 student ? const OrdersView() : const SizedBox.shrink(),

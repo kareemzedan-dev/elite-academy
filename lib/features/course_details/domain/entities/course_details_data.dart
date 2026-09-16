@@ -21,6 +21,7 @@ class CourseLesson {
     this.durationKey,
     this.lessonId,
     this.videoUrl,
+    this.thumbnailUrl,
     this.isFreeTrial = false,
   });
 
@@ -29,6 +30,7 @@ class CourseLesson {
   final String? durationKey;
   final String? lessonId;
   final String? videoUrl;
+  final String? thumbnailUrl;
   final bool isFreeTrial;
 }
 
@@ -84,6 +86,7 @@ class CourseDetailsData {
     required this.ratingBreakdown,
     this.categoryId,
     this.courseId,
+    this.instructorId,
   });
 
   final String titleKey;
@@ -112,4 +115,7 @@ class CourseDetailsData {
 
   /// Course id — stable seed for fallback variety when category is unknown.
   final String? courseId;
+
+  /// Populated instructor `_id` from course detail — required to open instructor chat.
+  final String? instructorId;
 }

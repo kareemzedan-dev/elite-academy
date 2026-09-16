@@ -1,7 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:elite_academy/core/error/failure_message.dart';
+import 'package:elite_academy/core/widgets/app_error_sheet.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/navigation/app_routes.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -46,14 +46,8 @@ class _ForgotPasswordBody extends StatelessWidget {
       listenWhen: (prev, next) =>
           prev.status != next.status && next.status == AuthStatus.error,
       listener: (context, state) {
-        final message = state.failure == null
-            ? null
-            : failureMessage(state.failure!);
-        if (message == null) return;
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
+        if (state.failure == null) return;
+        showFailurePopup(context, state.failure!);
       },
       child: AuthScaffold(
         appBarTitle: 'forgot_password_title'.tr(),
@@ -84,7 +78,7 @@ class _ForgotPasswordBody extends StatelessWidget {
                 showRequiredAsterisk: true,
                 keyboardType: TextInputType.emailAddress,
                 validator: AuthValidators.email,
-                suffixIcon: AppAssetIcon.field(
+                prefixIcon: AppAssetIcon.field(
                   AssetsManager.emailIcon,
                   color: colors.onSurface,
                 ),

@@ -53,7 +53,12 @@ class QuizAttemptModel extends QuizAttemptEntity {
       correctCount: _asInt(json['correctCount']),
       wrongCount: _asInt(json['wrongCount']),
       passed: json['passed'] == true,
-      timeSpentSeconds: _asIntOrNull(json['timeSpentSeconds']),
+      timeSpentSeconds: _asIntOrNull(
+        json['timeSpentSeconds'] ??
+            json['timeSpent'] ??
+            json['durationSeconds'] ??
+            json['elapsedSeconds'],
+      ),
       attemptNumber: _asInt(json['attemptNumber'] ?? 1),
       answers: answers,
     );

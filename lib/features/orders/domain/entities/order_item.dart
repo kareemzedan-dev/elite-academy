@@ -31,6 +31,9 @@ enum OrderStatus {
 
   /// Free edit currently in progress.
   editing,
+
+  /// Quote or request was rejected.
+  rejected,
 }
 
 class OrderAttachment {
@@ -90,4 +93,26 @@ class OrderItem {
 
   bool get isCourse => kind == OrderKind.course;
   bool get hasPriceOffer => status == OrderStatus.priceOffer;
+
+  OrderItem copyWith({OrderStatus? status}) {
+    return OrderItem(
+      id: id,
+      kind: kind,
+      status: status ?? this.status,
+      titleKey: titleKey,
+      imageAsset: imageAsset,
+      date: date,
+      courseId: courseId,
+      totalPrice: totalPrice,
+      descriptionKey: descriptionKey,
+      descriptionSectionKey: descriptionSectionKey,
+      attachment: attachment,
+      deliveryAttachment: deliveryAttachment,
+      infoNoteKey: infoNoteKey,
+      freeEditsRemaining: freeEditsRemaining,
+      detailsCtaKey: detailsCtaKey,
+      discountAmount: discountAmount,
+      couponCode: couponCode,
+    );
+  }
 }

@@ -11,6 +11,27 @@ enum ServiceFormType {
   lessons,
 }
 
+class ServiceFormField {
+  const ServiceFormField({
+    required this.key,
+    this.type = 'text',
+    this.required = false,
+    this.label = '',
+  });
+
+  final String key;
+  final String type;
+  final bool required;
+  final String label;
+
+  bool get isFile {
+    final normalized = type.toLowerCase();
+    return normalized == 'file' ||
+        normalized == 'image' ||
+        normalized == 'upload';
+  }
+}
+
 class ServiceDetailRow {
   const ServiceDetailRow({
     required this.labelKey,
@@ -41,6 +62,7 @@ class ServiceItem {
     this.uploadLabelKey,
     this.uploadHintTitleKey,
     this.organizationId,
+    this.requestFormFields = const [],
   });
 
   final String id;
@@ -64,6 +86,9 @@ class ServiceItem {
 
   /// Present on organization-catalog services; absent on academy marketplace.
   final String? organizationId;
+
+  /// Backend `requestFormFieldsSchema` — keys like `topic` must be posted as-is.
+  final List<ServiceFormField> requestFormFields;
 
   bool get isQuote => pricingType == ServicePricingType.quote;
 

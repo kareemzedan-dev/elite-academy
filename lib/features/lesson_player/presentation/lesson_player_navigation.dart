@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:elite_academy/core/auth/auth_prompt_reason.dart';
 import 'package:elite_academy/core/auth/auth_required_action.dart';
 import 'package:elite_academy/features/assignment/presentation/views/assignment_view.dart';
+import 'package:elite_academy/features/lesson_player/domain/entities/lesson_player_data.dart';
 import 'package:elite_academy/features/lesson_player/domain/entities/lesson_player_nav_target.dart';
 import 'package:elite_academy/features/lesson_player/presentation/views/lesson_player_view.dart';
 import 'package:elite_academy/features/quiz/presentation/views/quiz_intro_view.dart';
@@ -12,6 +13,8 @@ Future<void> openLessonPlayerNavTarget(
   required List<LessonPlayerNavTarget> playlist,
   bool isFreeTrial = false,
   bool replace = false,
+  String? courseId,
+  String? courseTitle,
 }) async {
   final allowGuestFreeTrial =
       isFreeTrial && target.kind == LessonPlayerNavKind.lesson;
@@ -32,7 +35,11 @@ Future<void> openLessonPlayerNavTarget(
           playlist: playlist,
           isFreeTrial: isFreeTrial,
         ),
-      LessonPlayerNavKind.quiz => QuizIntroView(quizId: target.id),
+      LessonPlayerNavKind.quiz => QuizIntroView(
+          quizId: target.id,
+          courseId: courseId,
+          courseTitle: courseTitle,
+        ),
       LessonPlayerNavKind.assignment => AssignmentView(
           assignmentId: target.id,
         ),
@@ -44,6 +51,53 @@ Future<void> openLessonPlayerNavTarget(
     return;
   }
   await Navigator.of(context).push(route);
+}
+
+LessonPlayerNavTarget? lessonQuizNavTarget(LessonPlayerData data) {
+  final quizId = data.quizId?.trim();
+  if (data.locked || quizId == null || quizId.isEmpty) return null;
+  return LessonPlayerNavTarget(id: quizId, kind: LessonPlayerNavKind.quiz);
+}
+
+LessonPlayerNavTarget? lessonAssignmentNavTarget(LessonPlayerData data) {
+  final assignmentId = data.assignmentId?.trim();
+  if (data.locked || assignmentId == null || assignmentId.isEmpty) {
+    return null;
+  }
+  return LessonPlayerNavTarget(
+    id: assignmentId,
+    kind: LessonPlayerNavKind.assignment,
+  );
+}
+
+Future<void> openLessonQuiz({
+  required BuildContext context,
+  required LessonPlayerData data,
+  String? courseId,
+  String? courseTitle,
+}) async {
+  final target = lessonQuizNavTarget(data);
+  if (target == null) return;
+  await openLessonPlayerNavTarget(
+    context,
+    target: target,
+    playlist: const [],
+    courseId: courseId,
+    courseTitle: courseTitle,
+  );
+}
+
+Future<void> openLessonAssignment({
+  required BuildContext context,
+  required LessonPlayerData data,
+}) async {
+  final target = lessonAssignmentNavTarget(data);
+  if (target == null) return;
+  await openLessonPlayerNavTarget(
+    context,
+    target: target,
+    playlist: const [],
+  );
 }
 
 LessonPlayerNavTarget? lessonPlayerNeighbor({

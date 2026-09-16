@@ -13,10 +13,12 @@ class AssignmentSubmissionCard extends StatelessWidget {
     super.key,
     required this.file,
     this.onTap,
+    this.submittedAtLabel,
   });
 
   final AssignmentFile file;
   final VoidCallback? onTap;
+  final String? submittedAtLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +79,12 @@ class AssignmentSubmissionCard extends StatelessWidget {
                         ),
                         SizedBox(height: AppSizes.h4),
                         Text(
-                          context.tr('assignment_submitted_ago'),
+                          submittedAtLabel == null || submittedAtLabel!.isEmpty
+                              ? context.tr('assignment_submitted')
+                              : context.tr(
+                                  'assignment_submitted_on',
+                                  args: [submittedAtLabel!],
+                                ),
                           style: StylesManager.subtitleRegular(colors.subtitle)
                               .copyWith(fontSize: AppSizes.sp12),
                         ),

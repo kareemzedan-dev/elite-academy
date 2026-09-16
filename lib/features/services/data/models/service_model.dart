@@ -23,18 +23,25 @@ class ServiceModel extends ServiceItem {
     super.uploadLabelKey,
     super.uploadHintTitleKey,
     super.organizationId,
+    super.requestFormFields,
   });
 
   factory ServiceModel.fromJson(Map<String, dynamic> json) {
     final pricingRaw = (json['pricingType'] ?? '').toString().trim();
     final pricingType = _parsePricingType(pricingRaw, json);
 
-    final schema = json['requestFormFieldsSchema'];
-    final fields = schema is List
+    final schema = json['requestFormFieldsSchema'] ??
+        json['requestFieldsSchema'] ??
+        json['formFields'];
+    final rawFields = schema is List
         ? schema.whereType<Map>().map(Map<String, dynamic>.from).toList()
         : <Map<String, dynamic>>[];
+    final requestFormFields = rawFields
+        .map(_parseFormField)
+        .where((field) => field.key.isNotEmpty)
+        .toList();
 
-    final formType = _inferFormType(pricingType, fields);
+    final formType = _inferFormType(pricingType, requestFormFields);
     final fixedPrice = json['fixedPrice'];
     final priceFrom = json['priceFrom'];
     final defaultPrice = json['defaultPrice'];
@@ -88,7 +95,8 @@ class ServiceModel extends ServiceItem {
       'organizationId=$organizationId '
       'isMarketplace=${organizationId == null} '
       'rawTitle=${json['title']} rawName=${json['name']} '
-      'parsedTitle="$title" pricingRaw="$pricingRaw" → $pricingType',
+      'parsedTitle="$title" pricingRaw="$pricingRaw" → $pricingType '
+      'formFields=${requestFormFields.map((f) => f.key).toList()}',
     );
 
     return ServiceModel(
@@ -116,11 +124,15 @@ class ServiceModel extends ServiceItem {
       formSubmitKey: isQuote
           ? 'service_cta_send_request'
           : 'service_request_continue_payment',
-      descriptionLabelKey: formType == ServiceFormType.thesis
-          ? 'service_form_thesis_title_label'
-          : (formType == ServiceFormType.customQuote
-              ? 'service_form_specialty_label'
-              : null),
+      descriptionLabelKey: _schemaLabel(
+            requestFormFields,
+            const ['topic', 'description', 'title', 'thesisTitle'],
+          ) ??
+          (formType == ServiceFormType.thesis
+              ? 'service_form_thesis_title_label'
+              : (formType == ServiceFormType.customQuote
+                  ? 'service_form_specialty_label'
+                  : null)),
       descriptionHintKey: formType == ServiceFormType.thesis
           ? 'service_form_thesis_title_hint'
           : (formType == ServiceFormType.customQuote
@@ -133,6 +145,7 @@ class ServiceModel extends ServiceItem {
           ? null
           : 'service_form_upload_instructions_title',
       organizationId: organizationId,
+      requestFormFields: requestFormFields,
     );
   }
 
@@ -173,12 +186,35 @@ class ServiceModel extends ServiceItem {
     }
   }
 
+  static ServiceFormField _parseFormField(Map<String, dynamic> json) {
+    return ServiceFormField(
+      key: (json['key'] ?? json['name'] ?? json['id'] ?? '').toString().trim(),
+      type: (json['type'] ?? json['inputType'] ?? 'text').toString().trim(),
+      required: json['required'] == true || json['isRequired'] == true,
+      label: (json['label'] ?? json['labelAr'] ?? json['title'] ?? '')
+          .toString()
+          .trim(),
+    );
+  }
+
+  static String? _schemaLabel(
+    List<ServiceFormField> fields,
+    List<String> keys,
+  ) {
+    for (final field in fields) {
+      if (keys.contains(field.key) && field.label.isNotEmpty) {
+        return field.label;
+      }
+    }
+    return null;
+  }
+
   static ServiceFormType _inferFormType(
     ServicePricingType pricing,
-    List<Map<String, dynamic>> fields,
+    List<ServiceFormField> fields,
   ) {
-    final keys = fields.map((f) => (f['key'] ?? '').toString()).toSet();
-    final types = fields.map((f) => (f['type'] ?? '').toString()).toSet();
+    final keys = fields.map((f) => f.key).toSet();
+    final types = fields.map((f) => f.type).toSet();
     if (keys.contains('subject') ||
         keys.contains('level') ||
         keys.contains('sessions')) {

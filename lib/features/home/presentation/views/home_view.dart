@@ -65,15 +65,23 @@ class _HomeBody extends StatelessWidget {
     return BlocBuilder<HomeCubit, HomeState>(
       builder: (context, state) {
         return ColoredBox(
-          color: ColorsManager.primary,
-          child: CustomScrollView(
-            slivers: [
+          color: pageBg,
+          child: RefreshIndicator(
+            color: ColorsManager.primary,
+            backgroundColor: sheet,
+            onRefresh: context.read<HomeCubit>().refresh,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
               SliverToBoxAdapter(
-                child: SafeArea(
-                  bottom: false,
-                  child: HomeHeader(
-                    supportBadge: state.supportBadge,
-                    notificationBadge: state.notificationBadge,
+                child: ColoredBox(
+                  color: ColorsManager.primary,
+                  child: SafeArea(
+                    bottom: false,
+                    child: HomeHeader(
+                      supportBadge: state.supportBadge,
+                      notificationBadge: state.notificationBadge,
+                    ),
                   ),
                 ),
               ),
@@ -187,6 +195,7 @@ class _HomeBody extends StatelessWidget {
                               ),
                             ),
                             SizedBox(height: AppSizes.h22),
+                            if (state.featuredCourses.isNotEmpty) ...[
                             HomeSectionHeader(
                               titleKey: 'home_featured_courses',
                               leadingIconAsset: AssetsManager.starIcon,
@@ -215,6 +224,8 @@ class _HomeBody extends StatelessWidget {
                               },
                             ),
                             SizedBox(height: AppSizes.h22),
+                            ],
+                            if (state.recommendedCourses.isNotEmpty) ...[
                             HomeSectionHeader(
                               titleKey: 'home_recommended',
                               leadingIconAsset: AssetsManager.checklistIcon,
@@ -242,6 +253,7 @@ class _HomeBody extends StatelessWidget {
                                 );
                               },
                             ),
+                            ],
                           ],
                           SizedBox(height: AppSizes.h16),
                         ],
@@ -251,6 +263,7 @@ class _HomeBody extends StatelessWidget {
                 ),
               ),
             ],
+          ),
           ),
         );
       },

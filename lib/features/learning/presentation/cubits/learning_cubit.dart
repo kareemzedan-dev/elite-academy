@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/error/failures.dart';
+import 'package:elite_academy/core/utils/pull_to_refresh.dart';
 import 'package:elite_academy/features/learning/domain/entities/enrollment_entity.dart';
 import 'package:elite_academy/features/learning/domain/entities/learning_course.dart';
 import 'package:elite_academy/features/learning/domain/usecases/get_enrollments_usecase.dart';
@@ -157,18 +159,41 @@ class LearningCubit extends Cubit<LearningState> {
   final GetEnrollmentsUseCase _getEnrollmentsUseCase;
   final int _supportBadge;
   final int _notificationBadge;
+  bool _refreshing = false;
 
   Future<void> load() async {
     emit(const LearningLoading());
+    await _fetchEnrollments(silent: false);
+  }
 
+  Future<void> refresh() {
+    return runPullToRefresh(
+      screen: 'Learning',
+      isBusy: () => _refreshing,
+      setBusy: (busy) => _refreshing = busy,
+      action: () => _fetchEnrollments(silent: true),
+    );
+  }
+
+  Future<bool> _fetchEnrollments({required bool silent}) async {
+    final previous = silent && state is LearningLoaded
+        ? state as LearningLoaded
+        : null;
     final result = await _getEnrollmentsUseCase();
 
-    result.fold(
-      onFailure: (failure) => emit(LearningError(
-        failure: failure,
-        supportBadge: _supportBadge,
-        notificationBadge: _notificationBadge,
-      )),
+    return result.fold(
+      onFailure: (failure) {
+        if (silent) {
+          debugPrint('[PullToRefresh][Learning] failed: $failure');
+          return false;
+        }
+        emit(LearningError(
+          failure: failure,
+          supportBadge: _supportBadge,
+          notificationBadge: _notificationBadge,
+        ));
+        return false;
+      },
       onSuccess: (enrollments) {
         if (enrollments.isEmpty) {
           emit(LearningEmpty(
@@ -197,6 +222,8 @@ class LearningCubit extends Cubit<LearningState> {
               60;
           emit(LearningLoaded(
             courses: courses,
+            filter: previous?.filter ?? LearningFilter.all,
+            favoriteIds: previous?.favoriteIds ?? const {},
             supportBadge: _supportBadge,
             notificationBadge: _notificationBadge,
             enrolledCount: enrollments.length,
@@ -205,6 +232,7 @@ class LearningCubit extends Cubit<LearningState> {
             totalTimeSpentMinutes: minutes,
           ));
         }
+        return true;
       },
     );
   }

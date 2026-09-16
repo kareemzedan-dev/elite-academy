@@ -1,4 +1,5 @@
 import 'package:elite_academy/core/error/result.dart';
+import 'package:elite_academy/features/orders/domain/entities/order_create_file.dart';
 import 'package:elite_academy/features/orders/domain/entities/order_item.dart';
 import 'package:elite_academy/features/orders/domain/repositories/orders_repository.dart';
 
@@ -13,6 +14,7 @@ class CreateOrderUseCase {
     String? serviceId,
     Map<String, dynamic>? requestFields,
     String? couponCode,
+    OrderCreateFile? attachment,
   }) {
     return _repository.createOrder(
       type: type,
@@ -20,6 +22,7 @@ class CreateOrderUseCase {
       serviceId: serviceId,
       requestFields: requestFields,
       couponCode: couponCode,
+      attachment: attachment,
     );
   }
 }

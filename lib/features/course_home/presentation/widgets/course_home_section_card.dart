@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -92,7 +93,7 @@ class CourseHomeSectionCard extends StatelessWidget {
                         ),
                         SizedBox(height: AppSizes.h4),
                         Text(
-                          context.displayText(section.subtitleKey),
+                          context.itemsCountLabel(section.items.length),
                           style: StylesManager.subtitleRegular(colors.subtitle)
                               .copyWith(fontSize: AppSizes.sp11),
                         ),
@@ -120,7 +121,9 @@ class CourseHomeSectionCard extends StatelessWidget {
                     if (i > 0) SizedBox(height: AppSizes.h8),
                     CourseHomeItemRow(
                       item: section.items[i],
-                      onTap: switch (section.items[i].type) {
+                      onTap: section.items[i].state == CourseHomeItemState.locked
+                          ? null
+                          : switch (section.items[i].type) {
                         CourseHomeItemType.lesson => () async {
                             await openLessonPlayerNavTarget(
                               context,
@@ -129,28 +132,52 @@ class CourseHomeSectionCard extends StatelessWidget {
                                 kind: LessonPlayerNavKind.lesson,
                               ),
                               playlist: playlist,
+                              courseId: () {
+                                final home =
+                                    context.read<CourseHomeCubit>().state;
+                                return home is CourseHomeLoaded
+                                    ? home.data.courseId
+                                    : null;
+                              }(),
+                              courseTitle: () {
+                                final home =
+                                    context.read<CourseHomeCubit>().state;
+                                return home is CourseHomeLoaded
+                                    ? home.data.titleKey
+                                    : null;
+                              }(),
                             );
                             if (!context.mounted) return;
                             // Refresh backend enrollment % after lesson progress.
                             context.read<CourseHomeCubit>().load();
                           },
-                        CourseHomeItemType.quiz => () {
-                            Navigator.of(context).push(
+                        CourseHomeItemType.quiz => () async {
+                            final home = context.read<CourseHomeCubit>().state;
+                            final course = home is CourseHomeLoaded
+                                ? home.data
+                                : null;
+                            await Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => QuizIntroView(
                                   quizId: section.items[i].id,
+                                  courseId: course?.courseId,
+                                  courseTitle: course?.titleKey,
                                 ),
                               ),
                             );
+                            if (!context.mounted) return;
+                            context.read<CourseHomeCubit>().load();
                           },
-                        CourseHomeItemType.assignment => () {
-                            Navigator.of(context).push(
+                        CourseHomeItemType.assignment => () async {
+                            await Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => AssignmentView(
                                   assignmentId: section.items[i].id,
                                 ),
                               ),
                             );
+                            if (!context.mounted) return;
+                            context.read<CourseHomeCubit>().load();
                           },
                       },
                     ),
@@ -180,6 +207,7 @@ class CourseHomeItemRow extends StatelessWidget {
     final colors = context.appColors;
     final isDark = context.isDarkMode;
     final isActive = item.state == CourseHomeItemState.active;
+    final subtitle = _itemSubtitle(context, item);
 
     return Material(
       color: Colors.transparent,
@@ -213,12 +241,14 @@ class CourseHomeItemRow extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                SizedBox(height: AppSizes.h4),
-                Text(
-                  context.displayText(item.subtitleKey),
-                  style: StylesManager.subtitleRegular(colors.subtitle)
-                      .copyWith(fontSize: AppSizes.sp11),
-                ),
+                if (subtitle.isNotEmpty) ...[
+                  SizedBox(height: AppSizes.h4),
+                  Text(
+                    subtitle,
+                    style: StylesManager.subtitleRegular(colors.subtitle)
+                        .copyWith(fontSize: AppSizes.sp11),
+                  ),
+                ],
               ],
             ),
           ),
@@ -253,6 +283,30 @@ class CourseHomeItemRow extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _itemSubtitle(BuildContext context, CourseHomeItem item) {
+    final typeLabel = switch (item.type) {
+      CourseHomeItemType.quiz => context.tr('course_home_item_quiz'),
+      CourseHomeItemType.assignment =>
+        context.tr('course_home_item_assignment'),
+      CourseHomeItemType.lesson => '',
+    };
+    final minutes = item.durationMinutes;
+    final duration = minutes != null && minutes > 0
+        ? context.minutesLabel(minutes)
+        : '';
+    if (typeLabel.isNotEmpty && duration.isNotEmpty) {
+      return '$typeLabel · $duration';
+    }
+    if (typeLabel.isNotEmpty) return typeLabel;
+    if (duration.isNotEmpty) return duration;
+    final raw = item.subtitleKey.trim();
+    final match = RegExp(r'^(\d+)\s*min$', caseSensitive: false).firstMatch(raw);
+    if (match != null) {
+      return context.minutesLabel(int.parse(match.group(1)!));
+    }
+    return context.displayText(raw);
   }
 }
 

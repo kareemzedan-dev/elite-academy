@@ -12,6 +12,8 @@ import 'package:elite_academy/features/authentication/presentation/cubits/auth_f
 import 'package:elite_academy/features/authentication/presentation/cubits/otp_args.dart';
 import 'package:elite_academy/features/catalog/presentation/views/categories_view.dart';
 import 'package:elite_academy/features/certificate/presentation/views/certificate_view.dart';
+import 'package:elite_academy/features/chat/domain/entities/chat_thread_target.dart';
+import 'package:elite_academy/features/chat/presentation/views/chat_inbox_view.dart';
 import 'package:elite_academy/features/chat/presentation/views/chat_view.dart';
 import 'package:elite_academy/features/checkout/domain/entities/order_summary_data.dart';
 import 'package:elite_academy/features/checkout/presentation/views/order_summary_view.dart';
@@ -47,7 +49,8 @@ class AppRoutes {
   static const String otpVerification = '/otp-verification';
   static const String newPassword = '/new-password';
   static const String home = '/home';
-  static const String chat = ChatView.routeName;
+  static const String chat = ChatInboxView.routeName;
+  static const String chatThread = ChatView.routeName;
   static const String notifications = NotificationsView.routeName;
   static const String search = SearchView.routeName;
   static const String categories = CategoriesView.routeName;
@@ -73,6 +76,17 @@ class AppRoutes {
   static const String terms = TermsView.routeName;
   static const String privacy = PrivacyView.routeName;
   static const String contactUs = ContactUsView.routeName;
+
+  static Future<void> openHome(
+    BuildContext context, {
+    int tab = 0,
+  }) {
+    return Navigator.of(context).pushNamedAndRemoveUntil(
+      home,
+      (_) => false,
+      arguments: tab,
+    );
+  }
 
   static Route<dynamic>? onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -101,11 +115,26 @@ class AppRoutes {
           ),
         );
       case home:
-        return MaterialPageRoute(builder: (_) => const MainShellView());
+        final tab = switch (settings.arguments) {
+          int value => value,
+          Map args => int.tryParse('${args['tab']}') ?? 0,
+          _ => 0,
+        };
+        return MaterialPageRoute(
+          builder: (_) => MainShellView(initialTab: tab),
+        );
       case chat:
         return authGuardedRoute(
           reason: AuthPromptReason.chat,
-          builder: (_) => const ChatView(),
+          builder: (_) => const ChatInboxView(),
+        );
+      case chatThread:
+        final target = settings.arguments is ChatThreadTarget
+            ? settings.arguments as ChatThreadTarget
+            : const ChatThreadTarget.support();
+        return authGuardedRoute(
+          reason: AuthPromptReason.chat,
+          builder: (_) => ChatView(target: target),
         );
       case notifications:
         return authGuardedRoute(
@@ -122,15 +151,18 @@ class AppRoutes {
         final args = settings.arguments;
         String? enrollmentId;
         String? courseId;
+        String? orderId;
         if (args is Map) {
           enrollmentId = args['enrollmentId']?.toString();
           courseId = args['courseId']?.toString();
+          orderId = args['orderId']?.toString();
         }
         return authGuardedRoute(
           reason: AuthPromptReason.learning,
           builder: (_) => CourseHomeView(
             enrollmentId: enrollmentId,
             courseId: courseId,
+            orderId: orderId,
           ),
         );
       case lessonPlayer:

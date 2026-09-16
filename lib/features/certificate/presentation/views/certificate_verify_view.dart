@@ -54,8 +54,9 @@ class _CertificateVerifyViewState extends State<CertificateVerifyView> {
               children: [
                 Text(
                   'certificate_verify_hint'.tr(),
-                  style: StylesManager.subtitleRegular(colors.subtitle)
-                      .copyWith(fontSize: AppSizes.sp13),
+                  style: StylesManager.subtitleRegular(
+                    colors.subtitle,
+                  ).copyWith(fontSize: AppSizes.sp13),
                 ),
                 SizedBox(height: AppSizes.h16),
                 AppTextField(
@@ -76,20 +77,20 @@ class _CertificateVerifyViewState extends State<CertificateVerifyView> {
                   isLoading: isLoading,
                   onPressed: isLoading
                       ? null
-                      : () => context
-                          .read<CertificateVerifyCubit>()
-                          .verify(_controller.text),
+                      : () => context.read<CertificateVerifyCubit>().verify(
+                          _controller.text,
+                        ),
                 ),
                 SizedBox(height: AppSizes.h24),
                 switch (state) {
                   CertificateVerifyInitial() ||
-                  CertificateVerifyLoading() =>
-                    const SizedBox.shrink(),
+                  CertificateVerifyLoading() => const SizedBox.shrink(),
                   CertificateVerifyError(:final failure) => Text(
-                      failure.message.tr(),
-                      style: StylesManager.subtitleRegular(ColorsManager.error)
-                          .copyWith(fontSize: AppSizes.sp13),
-                    ),
+                    failure.message.tr(),
+                    style: StylesManager.subtitleRegular(
+                      ColorsManager.error,
+                    ).copyWith(fontSize: AppSizes.sp13),
+                  ),
                   CertificateVerifySuccess(:final result) =>
                     _VerificationResultCard(result: result),
                 },
@@ -133,10 +134,7 @@ class _VerificationResultCard extends StatelessWidget {
                 : 'certificate_verify_invalid'.tr(),
             style: StylesManager.languageLabel(
               isValid ? ColorsManager.success : ColorsManager.error,
-            ).copyWith(
-              fontSize: AppSizes.sp15,
-              fontWeight: FontWeight.w700,
-            ),
+            ).copyWith(fontSize: AppSizes.sp15, fontWeight: FontWeight.w700),
           ),
           if (isValid) ...[
             SizedBox(height: AppSizes.h12),
@@ -201,18 +199,18 @@ class _ResultRow extends StatelessWidget {
             flex: 2,
             child: Text(
               label,
-              style: StylesManager.subtitleRegular(colors.subtitle)
-                  .copyWith(fontSize: AppSizes.sp12),
+              style: StylesManager.subtitleRegular(
+                colors.subtitle,
+              ).copyWith(fontSize: AppSizes.sp12),
             ),
           ),
           Expanded(
             flex: 3,
             child: Text(
               value,
-              style: StylesManager.languageLabel(colors.onSurface).copyWith(
-                fontSize: AppSizes.sp12,
-                fontWeight: FontWeight.w600,
-              ),
+              style: StylesManager.languageLabel(
+                colors.onSurface,
+              ).copyWith(fontSize: AppSizes.sp12, fontWeight: FontWeight.w600),
             ),
           ),
         ],

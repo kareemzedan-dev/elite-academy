@@ -3,16 +3,17 @@ import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
+import 'package:elite_academy/core/utils/remote_file_actions.dart';
 import 'package:elite_academy/core/widgets/app_remote_image.dart';
+import 'package:elite_academy/core/widgets/video_poster_image.dart';
 import 'package:elite_academy/features/chat/domain/entities/chat_attachment.dart';
+import 'package:elite_academy/features/lesson_player/domain/lesson_playback_resolver.dart';
 import 'package:elite_academy/features/chat/domain/entities/chat_message.dart';
 import 'package:elite_academy/features/chat/presentation/cubits/chat_cubit.dart';
 
@@ -363,6 +364,15 @@ class _VideoAttachment extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
+            Positioned.fill(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppSizes.r12),
+                child: VideoPosterImage(
+                  src: resolveVideoThumbnail(videoUrl: remote),
+                  titleHint: attachment.fileName,
+                ),
+              ),
+            ),
             Icon(Icons.play_circle_fill, size: AppSizes.sp36, color: fg),
             if (message.deliveryStatus == ChatDeliveryStatus.sending)
               const Positioned.fill(
@@ -434,7 +444,13 @@ class _VideoPlayerPageState extends State<_VideoPlayerPage> {
       ),
       body: Center(
         child: !_ready
-            ? const CircularProgressIndicator()
+            ? AspectRatio(
+                aspectRatio: 16 / 9,
+                child: VideoPosterImage(
+                  src: resolveVideoThumbnail(videoUrl: widget.remoteUrl),
+                  titleHint: 'chat_video'.tr(),
+                ),
+              )
             : AspectRatio(
                 aspectRatio: _controller.value.aspectRatio,
                 child: Stack(
@@ -480,18 +496,13 @@ class _DocumentAttachment extends StatelessWidget {
   final ChatCubit cubit;
   final bool isUser;
 
-  Future<void> _open() async {
-    final local = message.localFilePath;
-    if (local != null && File(local).existsSync()) {
-      await OpenFilex.open(local);
-      return;
-    }
-    final url = cubit.resolveMediaUrl(attachment.url);
-    if (url.isEmpty) return;
-    final uri = Uri.tryParse(url);
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+  Future<void> _open(BuildContext context) async {
+    await RemoteFileActions.preview(
+      context,
+      rawUrl: cubit.resolveMediaUrl(attachment.url),
+      fileName: attachment.fileName ?? 'chat_document'.tr(),
+      localPath: message.localFilePath,
+    );
   }
 
   @override
@@ -499,7 +510,7 @@ class _DocumentAttachment extends StatelessWidget {
     final fg = isUser ? ColorsManager.white : context.appColors.onSurface;
     final size = attachment.fileSizeKB;
     return InkWell(
-      onTap: _open,
+      onTap: () => _open(context),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

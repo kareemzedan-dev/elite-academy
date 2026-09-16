@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/features/catalog/domain/usecases/get_courses_usecase.dart';
 import 'package:elite_academy/features/catalog/presentation/views/category_courses_view.dart';
@@ -68,30 +69,37 @@ class _SearchBody extends StatelessWidget {
                 ),
                 Expanded(
                   child: suggestions.isEmpty
-                      ? const SizedBox.shrink()
-                      : ListView.separated(
-                          itemCount: suggestions.length,
-                          separatorBuilder: (context, index) => Divider(
-                            height: 1,
-                            indent: AppSizes.p16,
-                            endIndent: AppSizes.p16,
-                            color: colors.divider.withValues(alpha: 0.7),
+                      ? AppPullRefresh.fill(
+                          onRefresh: cubit.refresh,
+                          child: const SizedBox.shrink(),
+                        )
+                      : AppPullRefresh(
+                          onRefresh: cubit.refresh,
+                          child: ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            itemCount: suggestions.length,
+                            separatorBuilder: (context, index) => Divider(
+                              height: 1,
+                              indent: AppSizes.p16,
+                              endIndent: AppSizes.p16,
+                              color: colors.divider.withValues(alpha: 0.7),
+                            ),
+                            itemBuilder: (context, index) {
+                              final title = suggestions[index];
+                              return SearchSuggestionTile(
+                                labelKey: title,
+                                query: state.query,
+                                onTap: () => _openSuggestion(
+                                  context,
+                                  state,
+                                  title,
+                                ),
+                                onFill: () {
+                                  cubit.applySuggestion(title);
+                                },
+                              );
+                            },
                           ),
-                          itemBuilder: (context, index) {
-                            final title = suggestions[index];
-                            return SearchSuggestionTile(
-                              labelKey: title,
-                              query: state.query,
-                              onTap: () => _openSuggestion(
-                                context,
-                                state,
-                                title,
-                              ),
-                              onFill: () {
-                                cubit.applySuggestion(title);
-                              },
-                            );
-                          },
                         ),
                 ),
                 if (state.hasQuery)

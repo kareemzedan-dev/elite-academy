@@ -8,7 +8,7 @@ import 'package:elite_academy/features/certificate/domain/repositories/certifica
 
 class CertificatesRepositoryImpl implements CertificatesRepository {
   CertificatesRepositoryImpl({required CertificatesRemoteDataSource remote})
-      : _remote = remote;
+    : _remote = remote;
 
   final CertificatesRemoteDataSource _remote;
 

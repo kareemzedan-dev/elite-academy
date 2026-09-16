@@ -105,7 +105,9 @@ class _StatCard extends StatelessWidget {
           ),
           SizedBox(height: AppSizes.h6),
           Text(
-            context.displayText(stat.valueKey),
+            stat.kind == CourseHomeStatKind.timeSpent
+                ? context.minutesLabel(int.tryParse(stat.valueKey) ?? 0)
+                : context.displayText(stat.valueKey),
             textAlign: TextAlign.center,
             style: StylesManager.languageLabel(colors.onSurface).copyWith(
               fontSize: AppSizes.sp13,

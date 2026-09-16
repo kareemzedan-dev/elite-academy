@@ -37,7 +37,10 @@ class ProfileHeaderCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppSizes.r28),
         border: Border.all(color: colors.tileBorder, width: AppSizes.w(1)),
       ),
-      child: Row(
+      child: InkWell(
+        onTap: onEdit,
+        borderRadius: BorderRadius.circular(AppSizes.r28),
+        child: Row(
         children: [
           // RTL start = right: avatar with double ring.
           Container(
@@ -113,6 +116,7 @@ class ProfileHeaderCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -18,6 +18,12 @@ extension LocalizationExtension on BuildContext {
   }) {
     return value.trOrRaw(args: args, namedArgs: namedArgs, gender: gender);
   }
+
+  String itemsCountLabel(int count) =>
+      displayText('course_home_items_count', args: ['$count']);
+
+  String minutesLabel(int minutes) =>
+      displayText('course_home_minutes', args: ['$minutes']);
 }
 
 extension LocalizedStringExtension on String {

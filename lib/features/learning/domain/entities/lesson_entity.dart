@@ -58,6 +58,7 @@ class LessonEntity {
     this.playbackToken,
     this.playbackExpires,
     this.embedUrl,
+    this.thumbnailUrl,
     this.aboutText,
     this.locked = false,
     this.isCompleted = false,
@@ -65,6 +66,8 @@ class LessonEntity {
     this.attachments = const [],
     this.notes = const [],
     this.questions = const [],
+    this.quizId,
+    this.assignmentId,
   });
 
   final String id;
@@ -88,6 +91,9 @@ class LessonEntity {
   /// Optional fully signed Bunny iframe embed URL from backend.
   final String? embedUrl;
 
+  /// Lesson / video poster from the API when provided.
+  final String? thumbnailUrl;
+
   final String? aboutText;
   final bool locked;
   final bool isCompleted;
@@ -95,4 +101,10 @@ class LessonEntity {
   final List<LessonAttachmentEntity> attachments;
   final List<LessonNoteEntity> notes;
   final List<LessonQuestionEntity> questions;
+
+  /// Production read-model pointer; not a lesson child FK.
+  final String? quizId;
+
+  /// Production read-model pointer; parent is the section, not this lesson.
+  final String? assignmentId;
 }

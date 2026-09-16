@@ -3,8 +3,7 @@ import 'package:elite_academy/core/network/api_constants.dart';
 import 'package:elite_academy/features/certificate/data/datasources/certificates_remote_data_source.dart';
 import 'package:elite_academy/features/certificate/data/models/certificate_model.dart';
 
-class CertificatesRemoteDataSourceImpl
-    implements CertificatesRemoteDataSource {
+class CertificatesRemoteDataSourceImpl implements CertificatesRemoteDataSource {
   CertificatesRemoteDataSourceImpl(this._client);
 
   final ApiClient _client;
@@ -22,8 +21,7 @@ class CertificatesRemoteDataSourceImpl
 
   @override
   Future<CertificateModel> getCertificate(String id) async {
-    final response =
-        await _client.get(ApiConstants.studentCertificateById(id));
+    final response = await _client.get(ApiConstants.studentCertificateById(id));
     final data = ApiClient.dataAsMap(response);
     if (data == null) {
       throw Exception('Invalid certificate response');

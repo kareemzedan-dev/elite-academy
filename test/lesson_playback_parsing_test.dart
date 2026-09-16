@@ -21,6 +21,20 @@ void main() {
       expect(playback.isUnavailable, isFalse);
     });
 
+    test('uses playlistUrl nested on video when videoUrl is absent', () {
+      final lesson = LessonModel.fromJson({
+        '_id': 'l2',
+        'title': 'Intro',
+        'video': {
+          'playlistUrl':
+              'https://vz-fc06ff8f-bd5.b-cdn.net/56684917-7ce9-4b3e-9b56-c57aae8f388f/playlist.m3u8',
+        },
+      });
+      expect(lesson.videoUrl, contains('playlist.m3u8'));
+      final playback = resolveLessonPlayback(videoUrl: lesson.videoUrl);
+      expect(playback.usesBunnyPlayer, isTrue);
+    });
+
     test('parses nested video object when provided', () {
       final lesson = LessonModel.fromJson({
         '_id': 'l1',
@@ -46,6 +60,20 @@ void main() {
       expect(playback.usesBunnyPlayer, isTrue);
       expect(playback.bunny!.preferOfficialEmbed, isTrue);
       expect(playback.bunny!.libraryId, 459123);
+    });
+
+    test('every video URL yields a thumbnail src', () {
+      const url =
+          'https://vz-fc06ff8f-bd5.b-cdn.net/56684917-7ce9-4b3e-9b56-c57aae8f388f/playlist.m3u8';
+      expect(
+        deriveBunnyThumbnailUrl(url),
+        'https://vz-fc06ff8f-bd5.b-cdn.net/56684917-7ce9-4b3e-9b56-c57aae8f388f/thumbnail.jpg',
+      );
+      expect(resolveVideoThumbnail(videoUrl: url), contains('thumbnail.jpg'));
+      expect(
+        parseLessonThumbnailFromMap({'title': 'No video'}),
+        isNotEmpty,
+      );
     });
   });
 }

@@ -18,38 +18,58 @@ class SelectLanguageView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppSizes.init(context);
+    final colors = context.appColors;
+    final headerHeight = (AppSizes.screenHeight * 0.16).clamp(
+      AppSizes.h(96),
+      AppSizes.h(148),
+    );
 
     return BlocProvider(
       create: (_) => SelectLanguageCubit(
         initialLanguage: AppLanguage.fromCode(context.locale.languageCode),
       ),
       child: Scaffold(
-        backgroundColor: context.appColors.scaffoldBackground,
-        body: Align(
-          alignment: Alignment.bottomCenter,
-          child: Container(
-            width: double.infinity,
-            constraints: BoxConstraints(
-              maxHeight: AppSizes.screenHeight * 0.92,
-              maxWidth: AppSizes.isMobile ? double.infinity : 520,
-            ),
-            decoration: BoxDecoration(
-              color: context.appColors.sheet,
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(AppSizes.r32),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: context.appColors.onSurface.withValues(alpha: 0.08),
-                  blurRadius: AppSizes.w(24),
-                  offset: Offset(0, -AppSizes.h(4)),
+        backgroundColor: colors.scaffoldBackground,
+        body: Column(
+          children: [
+            ColoredBox(
+              color: colors.scaffoldBackground,
+              child: SafeArea(
+                bottom: false,
+                child: SizedBox(
+                  height: headerHeight,
+                  width: double.infinity,
                 ),
-              ],
+              ),
             ),
-            child: SelectLanguageBody(
-              onContinueSuccess: onContinueSuccess,
+            Expanded(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Container(
+                  width: double.infinity,
+                  constraints: BoxConstraints(
+                    maxWidth: AppSizes.maxContentWidth,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.sheet,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(AppSizes.r32),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: colors.onSurface.withValues(alpha: 0.08),
+                        blurRadius: AppSizes.w(24),
+                        offset: Offset(0, -AppSizes.h(4)),
+                      ),
+                    ],
+                  ),
+                  child: SelectLanguageBody(
+                    onContinueSuccess: onContinueSuccess,
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

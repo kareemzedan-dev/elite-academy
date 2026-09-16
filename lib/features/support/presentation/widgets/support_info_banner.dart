@@ -65,11 +65,7 @@ class SupportInfoBanner extends StatelessWidget {
     );
 
     final rowChildren = illustrationAtStart
-        ? <Widget>[
-            illustration,
-            SizedBox(width: AppSizes.p12),
-            copy,
-          ]
+        ? <Widget>[illustration, SizedBox(width: AppSizes.p12), copy]
         : <Widget>[
             // Visual left: illustration, visual right: text.
             illustration,
@@ -85,8 +81,9 @@ class SupportInfoBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppSizes.r24),
       ),
       child: Directionality(
-        textDirection:
-            illustrationAtStart ? ambientDirection : TextDirection.ltr,
+        textDirection: illustrationAtStart
+            ? ambientDirection
+            : TextDirection.ltr,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: rowChildren,

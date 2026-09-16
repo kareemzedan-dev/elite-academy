@@ -1,7 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:elite_academy/core/error/failure_message.dart';
+import 'package:elite_academy/core/widgets/app_error_sheet.dart';
 import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -63,6 +63,7 @@ class QuizQuestionView extends StatelessWidget {
                     state.isLastQuestion ? 'quiz_finish' : 'quiz_next',
                   ),
                   showForwardIcon: true,
+                  isLoading: state.isLastQuestion && state.isSubmitting,
                   onPressed: state.canGoNext && !state.isSubmitting
                       ? () async {
                           if (state.isLastQuestion) {
@@ -71,11 +72,7 @@ class QuizQuestionView extends StatelessWidget {
                             if (!ok) {
                               final failure = cubit.state.submitFailure;
                               if (failure != null) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(failureMessage(failure)),
-                                  ),
-                                );
+                                showFailurePopup(context, failure);
                               }
                               return;
                             }

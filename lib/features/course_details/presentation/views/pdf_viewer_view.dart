@@ -1,6 +1,11 @@
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -8,17 +13,72 @@ import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/app_icon.dart';
 import 'package:elite_academy/features/course_details/presentation/cubits/pdf_viewer_cubit.dart';
 
+/// Android WebView does not render raw `application/pdf`. pdf.js can, and
+/// Cloudinary certificate files send `Access-Control-Allow-Origin: *`.
+@visibleForTesting
+Uri inAppPdfLoadUri(Uri source) {
+  if (source.scheme != 'http' && source.scheme != 'https') return source;
+  if (!source.path.toLowerCase().endsWith('.pdf')) return source;
+  return Uri.parse(
+    'https://mozilla.github.io/pdf.js/web/viewer.html?file=${Uri.encodeComponent(source.toString())}#zoom=page-width&pagemode=none',
+  );
+}
+
+const _pdfJsLandscapeScript = r'''
+(function () {
+  function hideChrome() {
+    var toolbar = document.getElementById('toolbarContainer');
+    if (toolbar) toolbar.style.display = 'none';
+    var secondary = document.getElementById('secondaryToolbar');
+    if (secondary) secondary.style.display = 'none';
+    var sidebar = document.getElementById('sidebarContainer');
+    if (sidebar) sidebar.style.display = 'none';
+    var viewer = document.getElementById('viewerContainer');
+    if (viewer) {
+      viewer.style.top = '0px';
+      viewer.style.bottom = '0px';
+      viewer.style.left = '0px';
+      viewer.style.right = '0px';
+    }
+  }
+  function applyView() {
+    hideChrome();
+    var app = window.PDFViewerApplication;
+    if (!app || !app.pdfViewer) return;
+    try {
+      app.pdfViewer.scrollMode = 0;
+      app.pdfViewer.spreadMode = 0;
+      app.pdfViewer.currentScaleValue = 'page-width';
+    } catch (e) {}
+  }
+  hideChrome();
+  var tries = 0;
+  var timer = setInterval(function () {
+    tries += 1;
+    applyView();
+    if ((window.PDFViewerApplication && window.PDFViewerApplication.pdfDocument) || tries > 40) {
+      clearInterval(timer);
+    }
+  }, 200);
+})();
+''';
+
 class PdfViewerView extends StatelessWidget {
   const PdfViewerView({
     super.key,
     this.fileNameKey = 'course_details_lesson_3',
     this.totalPages = 23,
+    this.fileUrl,
+    this.localPath,
   });
 
   static const String routeName = '/pdf-viewer';
 
   final String fileNameKey;
   final int totalPages;
+  /// Remote PDF opened inside this viewer (no download / no external app).
+  final String? fileUrl;
+  final String? localPath;
 
   @override
   Widget build(BuildContext context) {
@@ -27,15 +87,20 @@ class PdfViewerView extends StatelessWidget {
         fileNameKey: fileNameKey,
         totalPages: totalPages,
       ),
-      child: const _PdfViewerBody(),
+      child: _PdfViewerBody(
+        fileUrl: fileUrl,
+        localPath: localPath,
+      ),
     );
   }
 }
 
 class _PdfViewerBody extends StatelessWidget {
-  const _PdfViewerBody();
+  const _PdfViewerBody({this.fileUrl, this.localPath});
 
-  static const Color _thumbGold = Color(0xFFC9A04E);
+  final String? fileUrl;
+  final String? localPath;
+
   static const Color _pageCanvasLight = Color(0xFFF3F3F3);
 
   static String _displayTitle(String raw) {
@@ -54,6 +119,8 @@ class _PdfViewerBody extends StatelessWidget {
     final cubit = context.watch<PdfViewerCubit>();
     final state = cubit.state;
     final pageCanvas = isDark ? colors.surface : _pageCanvasLight;
+    final hasRemotePdf = (fileUrl != null && fileUrl!.trim().isNotEmpty) ||
+        (localPath != null && localPath!.trim().isNotEmpty);
 
     return Scaffold(
       backgroundColor: colors.scaffoldBackground,
@@ -73,8 +140,10 @@ class _PdfViewerBody extends StatelessWidget {
                         onPressed: () => Navigator.of(context).maybePop(),
                       ),
                       Expanded(
-                        child: Text(
-                          _displayTitle(context.tr(state.fileNameKey)),
+                          child: Text(
+                          hasRemotePdf
+                              ? _displayTitle(state.fileNameKey)
+                              : _displayTitle(context.tr(state.fileNameKey)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
@@ -124,7 +193,12 @@ class _PdfViewerBody extends StatelessWidget {
                               child: ClipRRect(
                                 borderRadius:
                                     BorderRadius.circular(AppSizes.r16),
-                                child: LayoutBuilder(
+                                child: hasRemotePdf
+                                    ? _InAppPdfWebView(
+                                        fileUrl: fileUrl,
+                                        localPath: localPath,
+                                      )
+                                    : LayoutBuilder(
                                   builder: (context, constraints) {
                                     return InteractiveViewer(
                                       minScale: 0.5,
@@ -148,7 +222,8 @@ class _PdfViewerBody extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            Positioned(
+                            if (!hasRemotePdf)
+                              Positioned(
                               top: AppSizes.h(28),
                               right: AppSizes.p6,
                               child: _VerticalPageBadge(
@@ -156,7 +231,7 @@ class _PdfViewerBody extends StatelessWidget {
                                 total: state.totalPages,
                               ),
                             ),
-                            if (!state.isFullscreen)
+                            if (!hasRemotePdf && !state.isFullscreen)
                               Align(
                                 alignment: Alignment.bottomCenter,
                                 child: Padding(
@@ -165,7 +240,7 @@ class _PdfViewerBody extends StatelessWidget {
                                   child: _PdfToolbar(cubit: cubit),
                                 ),
                               )
-                            else
+                            else if (!hasRemotePdf)
                               Align(
                                 alignment: Alignment.bottomCenter,
                                 child: Padding(
@@ -195,60 +270,6 @@ class _PdfViewerBody extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (!state.isFullscreen) ...[
-                    SizedBox(
-                      height: AppSizes.h(96),
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: AppSizes.p16,
-                        ),
-                        itemCount: state.totalPages,
-                        separatorBuilder: (_, _) =>
-                            SizedBox(width: AppSizes.p8),
-                        itemBuilder: (context, index) {
-                          final selected = index == state.currentPage;
-                          return GestureDetector(
-                            onTap: () => cubit.selectPage(index),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              width: AppSizes.w(64),
-                              decoration: BoxDecoration(
-                                color: colors.surface,
-                                borderRadius:
-                                    BorderRadius.circular(AppSizes.r8),
-                                border: Border.all(
-                                  color: selected
-                                      ? _thumbGold
-                                      : colors.tileBorder
-                                          .withValues(alpha: 0.7),
-                                  width: selected ? 2.5 : 1,
-                                ),
-                                boxShadow: selected
-                                    ? [
-                                        BoxShadow(
-                                          color: _thumbGold.withValues(
-                                            alpha: 0.25,
-                                          ),
-                                          blurRadius: AppSizes.w(6),
-                                          offset: Offset(0, AppSizes.h(2)),
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: Image.asset(
-                                state.pageAssetAt(index),
-                                fit: BoxFit.cover,
-                                matchTextDirection: false,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    SizedBox(height: AppSizes.h16),
-                  ],
                 ],
               ),
             ),
@@ -412,6 +433,89 @@ class _PdfBackButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _InAppPdfWebView extends StatefulWidget {
+  const _InAppPdfWebView({this.fileUrl, this.localPath});
+
+  final String? fileUrl;
+  final String? localPath;
+
+  @override
+  State<_InAppPdfWebView> createState() => _InAppPdfWebViewState();
+}
+
+class _InAppPdfWebViewState extends State<_InAppPdfWebView> {
+  WebViewController? _controller;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
+  }
+
+  Future<void> _bootstrap() async {
+    final local = widget.localPath;
+    Uri? uri;
+    if (local != null && File(local).existsSync()) {
+      uri = Uri.file(local);
+    } else if (widget.fileUrl != null && widget.fileUrl!.trim().isNotEmpty) {
+      uri = Uri.tryParse(widget.fileUrl!.trim());
+    }
+    if (uri == null) return;
+
+    late final PlatformWebViewControllerCreationParams params;
+    if (WebViewPlatform.instance is WebKitWebViewPlatform) {
+      params = WebKitWebViewControllerCreationParams(
+        allowsInlineMediaPlayback: true,
+        mediaTypesRequiringUserAction: const <PlaybackMediaTypes>{},
+      );
+    } else {
+      params = const PlatformWebViewControllerCreationParams();
+    }
+
+    final controller = WebViewController.fromPlatformCreationParams(params);
+    await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+    final platform = controller.platform;
+    if (platform is AndroidWebViewController) {
+      await platform.setMediaPlaybackRequiresUserGesture(false);
+    }
+    await controller.setNavigationDelegate(
+      NavigationDelegate(
+        onPageFinished: (_) async {
+          await controller.runJavaScript(_pdfJsLandscapeScript);
+          if (mounted) setState(() => _loading = false);
+        },
+        onNavigationRequest: (request) {
+          final scheme = Uri.tryParse(request.url)?.scheme ?? '';
+          if (scheme == 'http' ||
+              scheme == 'https' ||
+              scheme == 'file' ||
+              scheme == 'data' ||
+              scheme == 'blob') {
+            return NavigationDecision.navigate;
+          }
+          return NavigationDecision.prevent;
+        },
+      ),
+    );
+    await controller.loadRequest(inAppPdfLoadUri(uri));
+    if (!mounted) return;
+    setState(() => _controller = controller);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (_controller != null) WebViewWidget(controller: _controller!),
+        if (_loading)
+          const Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
+      ],
     );
   }
 }

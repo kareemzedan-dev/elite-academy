@@ -7,6 +7,7 @@ import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/app_icon.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
 import 'package:elite_academy/features/certificate/domain/usecases/get_certificates_usecase.dart';
@@ -49,40 +50,51 @@ class CertificatesView extends StatelessWidget {
           builder: (context, state) {
             return switch (state) {
               CertificatesLoading() => const CertificatesListShimmer(),
-              CertificatesError(:final failure) => Center(
+              CertificatesError(:final failure) => AppPullRefresh.fill(
+                onRefresh: context.read<CertificatesCubit>().refresh,
+                child: Center(
                   child: TextButton.icon(
                     onPressed: context.read<CertificatesCubit>().load,
                     icon: const Icon(Icons.refresh),
                     label: Text(failureMessage(failure)),
                   ),
                 ),
-              CertificatesLoaded(:final items) => items.isEmpty
-                  ? const _CertificatesEmptyState()
-                  : ListView.separated(
-                      padding: EdgeInsetsDirectional.only(
-                        start: AppSizes.p16,
-                        end: AppSizes.p16,
-                        top: AppSizes.h20,
-                        bottom: AppSizes.h24,
-                      ),
-                      itemCount: items.length,
-                      separatorBuilder: (_, _) =>
-                          SizedBox(height: AppSizes.h12),
-                      itemBuilder: (context, index) {
-                        final item = items[index];
-                        return CertificateCard(
-                          item: item,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    CertificatePreviewView(item: item),
-                              ),
+              ),
+              CertificatesLoaded(:final items) =>
+                items.isEmpty
+                    ? AppPullRefresh.fill(
+                        onRefresh: context.read<CertificatesCubit>().refresh,
+                        child: const _CertificatesEmptyState(),
+                      )
+                    : AppPullRefresh(
+                        onRefresh: context.read<CertificatesCubit>().refresh,
+                        child: ListView.separated(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsetsDirectional.only(
+                            start: AppSizes.p16,
+                            end: AppSizes.p16,
+                            top: AppSizes.h20,
+                            bottom: AppSizes.h24,
+                          ),
+                          itemCount: items.length,
+                          separatorBuilder: (_, _) =>
+                              SizedBox(height: AppSizes.h12),
+                          itemBuilder: (context, index) {
+                            final item = items[index];
+                            return CertificateCard(
+                              item: item,
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) =>
+                                        CertificatePreviewView(item: item),
+                                  ),
+                                );
+                              },
                             );
                           },
-                        );
-                      },
-                    ),
+                        ),
+                      ),
             };
           },
         ),
@@ -107,19 +119,17 @@ class _CertificatesEmptyState extends StatelessWidget {
             Text(
               context.tr('certificates_empty_title'),
               textAlign: TextAlign.center,
-              style: StylesManager.languageLabel(colors.onSurface).copyWith(
-                fontSize: AppSizes.sp16,
-                fontWeight: FontWeight.w700,
-              ),
+              style: StylesManager.languageLabel(
+                colors.onSurface,
+              ).copyWith(fontSize: AppSizes.sp16, fontWeight: FontWeight.w700),
             ),
             SizedBox(height: AppSizes.h8),
             Text(
               context.tr('certificates_empty_subtitle'),
               textAlign: TextAlign.center,
-              style: StylesManager.subtitleRegular(colors.subtitle).copyWith(
-                fontSize: AppSizes.sp13,
-                height: 1.45,
-              ),
+              style: StylesManager.subtitleRegular(
+                colors.subtitle,
+              ).copyWith(fontSize: AppSizes.sp13, height: 1.45),
             ),
           ],
         ),

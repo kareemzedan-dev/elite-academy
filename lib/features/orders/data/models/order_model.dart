@@ -102,16 +102,16 @@ class OrderModel extends OrderItem {
     final couponRaw = json['couponCode']?.toString().trim();
 
     final courseIdRaw = json['courseId'] ?? courseMap?['_id'] ?? courseMap?['id'];
-    final courseId = courseIdRaw == null
-        ? null
-        : courseIdRaw is Map
-            ? (courseIdRaw['_id'] ?? courseIdRaw['id'] ?? '').toString()
-            : courseIdRaw.toString();
+    final courseId = _mongoId(courseIdRaw);
 
     return OrderModel(
       id: (json['_id'] ?? json['id'] ?? '').toString(),
       kind: kind,
-      status: _mapStatus(statusRaw, hasPendingEdit: hasPendingEdit),
+      status: _mapStatus(
+        statusRaw,
+        hasPendingEdit: hasPendingEdit,
+        kind: kind,
+      ),
       titleKey: title,
       // Keep empty for courses so AppRemoteImage can pick a themed local fallback.
       imageAsset: image.isEmpty
@@ -120,7 +120,7 @@ class OrderModel extends OrderItem {
               : AssetsManager.serviceUniversityProjects)
           : image,
       date: _formatDate(json['createdAt']?.toString()),
-      courseId: (courseId == null || courseId.isEmpty) ? null : courseId,
+      courseId: courseId.isEmpty ? null : courseId,
       totalPrice: price == null ? null : _formatPrice(price),
       descriptionKey: description,
       descriptionSectionKey:
@@ -142,11 +142,24 @@ class OrderModel extends OrderItem {
   static OrderStatus _mapStatus(
     String status, {
     required bool hasPendingEdit,
+    required OrderKind kind,
   }) {
     if (hasPendingEdit) return OrderStatus.editing;
+    if (kind == OrderKind.course) {
+      return switch (status) {
+        'approved' || 'paid' || 'completed' || 'active' =>
+          OrderStatus.approved,
+        'rejected' || 'quote_rejected' || 'cancelled' || 'canceled' =>
+          OrderStatus.rejected,
+        'pending_review' => OrderStatus.underReview,
+        _ => OrderStatus.underReview,
+      };
+    }
     return switch (status) {
       'approved' => OrderStatus.approved,
-      'pending_review' || 'rejected' => OrderStatus.underReview,
+      'pending_review' => OrderStatus.underReview,
+      'rejected' || 'quote_rejected' || 'cancelled' || 'canceled' =>
+        OrderStatus.rejected,
       'quote_available' => OrderStatus.priceOffer,
       'waiting_for_quote' => OrderStatus.waitingQuote,
       'delivered' => OrderStatus.delivered,
@@ -167,6 +180,17 @@ class OrderModel extends OrderItem {
   static String _formatPrice(dynamic value) {
     if (value is num) return value.toStringAsFixed(2);
     return value.toString();
+  }
+
+  static String _mongoId(dynamic value) {
+    if (value == null) return '';
+    if (value is String) return value.trim();
+    if (value is Map) {
+      return _mongoId(
+        value[r'$oid'] ?? value['_id'] ?? value['id'] ?? value['oid'],
+      );
+    }
+    return value.toString().trim();
   }
 
   static String _sizeLabel(dynamic kb) {

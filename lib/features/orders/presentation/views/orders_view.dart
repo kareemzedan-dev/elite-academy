@@ -4,6 +4,7 @@ import 'package:elite_academy/core/error/failure_message.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
 import 'package:elite_academy/features/checkout/domain/entities/order_summary_data.dart';
 import 'package:elite_academy/features/checkout/presentation/views/order_summary_view.dart';
@@ -38,12 +39,15 @@ class _OrdersBody extends StatelessWidget {
   const _OrdersBody();
 
   void _openDetails(BuildContext context, OrderItem order) {
-    if (order.isCourse) {
+    final canOpenCourseHome =
+        order.isCourse && order.status == OrderStatus.approved;
+    if (canOpenCourseHome) {
       final courseId = order.courseId?.trim();
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => CourseHomeView(
             courseId: (courseId == null || courseId.isEmpty) ? null : courseId,
+            orderId: order.id,
           ),
         ),
       );
@@ -131,7 +135,9 @@ class _OrdersBody extends StatelessWidget {
                         child: state.isLoading
                             ? const OrdersListShimmer()
                             : state.hasError
-                                ? Center(
+                                ? AppPullRefresh.fill(
+                                    onRefresh: cubit.refresh,
+                                    child: Center(
                                     child: Padding(
                                       padding: EdgeInsets.all(AppSizes.p24),
                                       child: Column(
@@ -149,10 +155,18 @@ class _OrdersBody extends StatelessWidget {
                                         ],
                                       ),
                                     ),
+                                    ),
                                   )
                                 : orders.isEmpty
-                                    ? const OrdersEmptyState()
-                                    : ListView.separated(
+                                    ? AppPullRefresh.fill(
+                                        onRefresh: cubit.refresh,
+                                        child: const OrdersEmptyState(),
+                                      )
+                                    : AppPullRefresh(
+                                        onRefresh: cubit.refresh,
+                                        child: ListView.separated(
+                                        physics:
+                                            const AlwaysScrollableScrollPhysics(),
                                         padding: EdgeInsetsDirectional.only(
                                           start: AppSizes.p16,
                                           end: AppSizes.p16,
@@ -179,6 +193,7 @@ class _OrdersBody extends StatelessWidget {
                                                 : null,
                                           );
                                         },
+                                      ),
                                       ),
                       ),
                     ],

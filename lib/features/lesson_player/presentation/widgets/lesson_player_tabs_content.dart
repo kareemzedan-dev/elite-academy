@@ -158,12 +158,11 @@ class _AttachmentCard extends StatelessWidget {
           SizedBox(width: AppSizes.p8),
           InkWell(
             onTap: () async {
-              final ok = await RemoteFileActions.download(item.url);
-              if (!ok && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('error_file_unavailable'.tr())),
-                );
-              }
+              await RemoteFileActions.download(
+                context,
+                rawUrl: item.url,
+                fileName: item.nameKey,
+              );
             },
             customBorder: const CircleBorder(),
             child: Container(

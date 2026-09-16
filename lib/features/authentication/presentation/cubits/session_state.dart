@@ -15,11 +15,13 @@ class SessionState extends Equatable {
   final bool isGuest;
 
   bool get isAuthenticated =>
-      status == SessionStatus.authenticated && user != null;
+      status == SessionStatus.authenticated && !isGuest;
 
   String get displayName {
     final name = user?.fullName.trim() ?? '';
     if (name.isNotEmpty) return name;
+    final email = user?.email.trim() ?? '';
+    if (email.isNotEmpty) return email;
     return '';
   }
 

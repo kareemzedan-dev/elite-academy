@@ -9,6 +9,9 @@ class CourseCardData {
     this.isFavorite = false,
     this.isBestSeller = false,
     this.categoryId,
+    this.isEnrolled = false,
+    this.isCompleted = false,
+    this.enrollmentId,
   });
 
   final String? id;
@@ -20,6 +23,15 @@ class CourseCardData {
   final bool isFavorite;
   final bool isBestSeller;
   final String? categoryId;
+  final bool isEnrolled;
+  final bool isCompleted;
+  final String? enrollmentId;
+
+  String get debugCtaLabel {
+    if (isCompleted) return 'Completed';
+    if (isEnrolled) return 'Continue Learning';
+    return 'Buy';
+  }
 
   CourseCardData copyWith({
     String? id,
@@ -31,6 +43,10 @@ class CourseCardData {
     bool? isFavorite,
     bool? isBestSeller,
     String? categoryId,
+    bool? isEnrolled,
+    bool? isCompleted,
+    String? enrollmentId,
+    bool clearEnrollmentId = false,
   }) {
     return CourseCardData(
       id: id ?? this.id,
@@ -42,6 +58,11 @@ class CourseCardData {
       isFavorite: isFavorite ?? this.isFavorite,
       isBestSeller: isBestSeller ?? this.isBestSeller,
       categoryId: categoryId ?? this.categoryId,
+      isEnrolled: isEnrolled ?? this.isEnrolled,
+      isCompleted: isCompleted ?? this.isCompleted,
+      enrollmentId: clearEnrollmentId
+          ? null
+          : (enrollmentId ?? this.enrollmentId),
     );
   }
 }

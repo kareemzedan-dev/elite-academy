@@ -18,7 +18,7 @@ class LearningRemoteDataSourceImpl implements LearningRemoteDataSource {
   @override
   Future<List<EnrollmentModel>> getEnrollments() async {
     final response = await _client.get(ApiConstants.studentEnrollments);
-    final list = ApiClient.dataAsList(response);
+    final list = _enrollmentsList(response);
     return list
         .whereType<Map>()
         .map((e) => EnrollmentModel.fromJson(Map<String, dynamic>.from(e)))
@@ -33,7 +33,29 @@ class LearningRemoteDataSourceImpl implements LearningRemoteDataSource {
     if (data == null) {
       throw Exception('Invalid enrollment detail response');
     }
-    return EnrollmentModel.fromJson(data);
+    return EnrollmentModel.fromJson(_unwrapEnrollment(data));
+  }
+
+  static List<dynamic> _enrollmentsList(Response<dynamic> response) {
+    final list = ApiClient.dataAsList(response);
+    if (list.isNotEmpty) return list;
+    final items = ApiClient.dataAsItems(response);
+    if (items.isNotEmpty) return items;
+    final data = ApiClient.dataAsMap(response);
+    if (data == null) return const [];
+    for (final key in ['enrollments', 'results', 'docs']) {
+      final value = data[key];
+      if (value is List && value.isNotEmpty) return value;
+    }
+    return const [];
+  }
+
+  static Map<String, dynamic> _unwrapEnrollment(Map<String, dynamic> data) {
+    for (final key in ['enrollment', 'item', 'record']) {
+      final nested = data[key];
+      if (nested is Map) return Map<String, dynamic>.from(nested);
+    }
+    return data;
   }
 
   @override
@@ -62,6 +84,10 @@ class LearningRemoteDataSourceImpl implements LearningRemoteDataSource {
     }
 
     final lesson = LessonModel.fromJson(data);
+    debugPrint('[VideoDebug] rawUrl=${lesson.videoUrl}');
+    debugPrint('[VideoDebug] videoId=${lesson.bunnyVideoId}');
+    debugPrint('[VideoDebug] libraryId=${lesson.bunnyLibraryId}');
+    debugPrint('[VideoDebug] embedUrl=${lesson.embedUrl}');
     debugPrint(
       '[ProgressDebug] parsed lastPositionSeconds=${lesson.lastPositionSeconds}',
     );

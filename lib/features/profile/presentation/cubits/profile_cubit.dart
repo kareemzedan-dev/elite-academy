@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/auth/session_access.dart';
 import 'package:elite_academy/core/services/locale_service.dart';
+import 'package:elite_academy/core/utils/pull_to_refresh.dart';
 import 'package:elite_academy/features/authentication/presentation/cubits/session_cubit.dart';
 import 'package:elite_academy/features/authentication/presentation/cubits/session_state.dart';
 import 'package:elite_academy/features/authentication/domain/entities/user_entity.dart';
@@ -38,6 +40,7 @@ class ProfileCubit extends Cubit<ProfileState> {
   final UpdateNotificationPrefsUseCase _updateNotificationPrefsUseCase;
   final SessionCubit _sessionCubit;
   late final StreamSubscription<SessionState> _sessionSub;
+  bool _refreshing = false;
 
   void _syncFromSession(SessionState session) {
     final user = session.user;
@@ -74,6 +77,28 @@ class ProfileCubit extends Cubit<ProfileState> {
       },
       onSuccess: (user) {
         applyUser(user);
+      },
+    );
+  }
+
+  Future<void> refresh() {
+    return runPullToRefresh(
+      screen: 'Profile',
+      isBusy: () => _refreshing,
+      setBusy: (busy) => _refreshing = busy,
+      action: () async {
+        if (!_sessionCubit.state.canUseStudentApis) return true;
+        final result = await _getProfileUseCase();
+        return result.fold(
+          onFailure: (failure) {
+            debugPrint('[PullToRefresh][Profile] failed: $failure');
+            return false;
+          },
+          onSuccess: (user) {
+            applyUser(user);
+            return true;
+          },
+        );
       },
     );
   }

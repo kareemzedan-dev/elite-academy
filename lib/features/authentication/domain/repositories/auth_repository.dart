@@ -20,7 +20,15 @@ abstract class AuthRepository {
 
   Future<Result<AuthSessionEntity>> guestSession();
 
-  Future<Result<void>> logout();
+  Future<Result<void>> logout({String? deviceToken});
+
+  Future<Result<void>> registerDeviceToken({
+    required String token,
+    required String platform,
+    String? deviceId,
+  });
+
+  Future<Result<void>> unregisterDeviceToken({required String token});
 
   Future<Result<void>> forgotPassword({required String email});
 

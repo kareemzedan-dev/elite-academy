@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/error/failures.dart';
+import 'package:elite_academy/core/utils/pull_to_refresh.dart';
 import 'package:elite_academy/features/services/domain/entities/service_item.dart';
 import 'package:elite_academy/features/services/domain/usecases/get_services_usecase.dart';
 
@@ -54,15 +55,36 @@ class ServicesCubit extends Cubit<ServicesState> {
         super(const ServicesState());
 
   final GetServicesUseCase _getServicesUseCase;
+  bool _refreshing = false;
 
   Future<void> load() async {
     emit(state.copyWith(status: ServicesStatus.loading, clearFailure: true));
+    await _fetchServices(silent: false);
+  }
+
+  Future<void> refresh() {
+    return runPullToRefresh(
+      screen: 'Services',
+      isBusy: () => _refreshing,
+      setBusy: (busy) => _refreshing = busy,
+      action: () => _fetchServices(silent: true),
+    );
+  }
+
+  Future<bool> _fetchServices({required bool silent}) async {
     final result = await _getServicesUseCase();
-    result.fold(
-      onFailure: (failure) => emit(state.copyWith(
-        status: ServicesStatus.error,
-        failure: failure,
-      )),
+    return result.fold(
+      onFailure: (failure) {
+        if (silent) {
+          debugPrint('[PullToRefresh][Services] failed: $failure');
+          return false;
+        }
+        emit(state.copyWith(
+          status: ServicesStatus.error,
+          failure: failure,
+        ));
+        return false;
+      },
       onSuccess: (services) {
         debugPrint(
           '[ServicesDebug] cubit state services count=${services.length}',
@@ -75,7 +97,9 @@ class ServicesCubit extends Cubit<ServicesState> {
         emit(state.copyWith(
           status: ServicesStatus.loaded,
           services: services,
+          clearFailure: true,
         ));
+        return true;
       },
     );
   }

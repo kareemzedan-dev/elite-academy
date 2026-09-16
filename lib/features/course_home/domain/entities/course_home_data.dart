@@ -11,6 +11,9 @@ class CourseHomeItem {
     required this.subtitleKey,
     required this.type,
     required this.state,
+    this.durationMinutes,
+    this.quizId,
+    this.assignmentId,
   });
 
   final String id;
@@ -18,6 +21,9 @@ class CourseHomeItem {
   final String subtitleKey;
   final CourseHomeItemType type;
   final CourseHomeItemState state;
+  final int? durationMinutes;
+  final String? quizId;
+  final String? assignmentId;
 }
 
 class CourseHomeSection {
@@ -62,6 +68,11 @@ class CourseHomeData {
     required this.hoursCount,
     required this.stats,
     required this.sections,
+    this.courseId,
+    this.instructorId,
+    this.instructorName,
+    this.instructorAvatarUrl,
+    this.isCompleted = false,
   });
 
   final String titleKey;
@@ -76,4 +87,9 @@ class CourseHomeData {
   final int hoursCount;
   final List<CourseHomeStat> stats;
   final List<CourseHomeSection> sections;
+  final String? courseId;
+  final String? instructorId;
+  final String? instructorName;
+  final String? instructorAvatarUrl;
+  final bool isCompleted;
 }

@@ -1,9 +1,9 @@
 import 'package:elite_academy/features/authentication/presentation/cubits/session_state.dart';
 
 extension SessionAccessX on SessionState {
-  /// Real student session with a loaded user — required for student APIs.
+  /// Student JWT session (not guest). User may still be hydrating from `/me`.
   bool get canUseStudentApis =>
-      status == SessionStatus.authenticated && user != null;
+      status == SessionStatus.authenticated && !isGuest;
 
   /// Guest token or no session — must prompt before student features.
   bool get needsAuth => !canUseStudentApis;

@@ -38,7 +38,7 @@ class EnrollmentToCourseHomeMapper {
         CourseHomeStat(
           kind: CourseHomeStatKind.timeSpent,
           labelKey: 'course_home_stat_time',
-          valueKey: '$timeSpentMinutes min',
+          valueKey: '$timeSpentMinutes',
         ),
         CourseHomeStat(
           kind: CourseHomeStatKind.lastActivity,
@@ -47,6 +47,11 @@ class EnrollmentToCourseHomeMapper {
         ),
       ],
       sections: enrollment.curriculum.map(_mapSection).toList(),
+      courseId: enrollment.courseId,
+      instructorId: course?.instructorId,
+      instructorName: course?.instructorName,
+      instructorAvatarUrl: course?.instructorAvatarUrl,
+      isCompleted: enrollment.status == EnrollmentStatus.completed,
     );
   }
 
@@ -54,7 +59,7 @@ class EnrollmentToCourseHomeMapper {
     return CourseHomeSection(
       id: section.id,
       titleKey: section.title,
-      subtitleKey: '${section.items.length} items',
+      subtitleKey: '',
       items: section.items.map(_mapItem).toList(),
     );
   }
@@ -78,6 +83,9 @@ class EnrollmentToCourseHomeMapper {
       subtitleKey: item.subtitle ?? '',
       type: type,
       state: state,
+      durationMinutes: item.durationMinutes?.round(),
+      quizId: item.quizId,
+      assignmentId: item.assignmentId,
     );
   }
 }

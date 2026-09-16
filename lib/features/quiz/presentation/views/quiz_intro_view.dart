@@ -16,15 +16,24 @@ import 'package:elite_academy/features/quiz/domain/usecases/get_quiz_usecase.dar
 import 'package:elite_academy/features/quiz/domain/usecases/submit_quiz_attempt_usecase.dart';
 import 'package:elite_academy/features/quiz/presentation/cubits/quiz_cubit.dart';
 import 'package:elite_academy/features/quiz/presentation/views/quiz_question_view.dart';
+import 'package:elite_academy/features/quiz/presentation/views/quiz_result_view.dart';
 import 'package:elite_academy/features/quiz/presentation/widgets/quiz_shared_widgets.dart';
 
 class QuizIntroView extends StatelessWidget {
-  const QuizIntroView({super.key, required this.quizId, this.data});
+  const QuizIntroView({
+    super.key,
+    required this.quizId,
+    this.data,
+    this.courseId,
+    this.courseTitle,
+  });
 
   static const String routeName = '/quiz-intro';
 
   final String quizId;
   final QuizData? data;
+  final String? courseId;
+  final String? courseTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +45,8 @@ class QuizIntroView extends StatelessWidget {
           getQuizAttemptUseCase: context.read<GetQuizAttemptUseCase>(),
           quizId: quizId,
           data: data,
+          courseId: courseId,
+          courseTitle: courseTitle,
         );
         if (data == null) {
           cubit.load();
@@ -72,9 +83,24 @@ class _QuizIntroBody extends StatelessWidget {
                   top: AppSizes.h8,
                 ),
                 child: PrimaryButton(
-                  label: context.tr('quiz_start'),
+                  label: context.tr(
+                    state.attempt == null
+                        ? 'quiz_start'
+                        : (state.passed ? 'quiz_view_result' : 'quiz_retry'),
+                  ),
                   showForwardIcon: true,
                   onPressed: () {
+                    if (state.attempt != null && state.passed) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => BlocProvider.value(
+                            value: cubit,
+                            child: const QuizResultView(),
+                          ),
+                        ),
+                      );
+                      return;
+                    }
                     cubit.startQuiz();
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -152,15 +178,42 @@ class _QuizIntroBody extends StatelessWidget {
                       ],
                     ),
                     SizedBox(height: AppSizes.h16),
-                    Text(
-                      context.displayText(quiz.retryNoteKey),
-                      textAlign: TextAlign.center,
-                      style:
-                          StylesManager.subtitleRegular(colors.subtitle).copyWith(
-                        fontSize: AppSizes.sp12,
-                        height: 1.45,
+                    if (state.attempt != null) ...[
+                      Text(
+                        context.tr(
+                          state.passed
+                              ? 'quiz_passed_title'
+                              : 'quiz_failed_title',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: StylesManager.languageLabel(colors.onSurface)
+                            .copyWith(
+                          fontSize: AppSizes.sp14,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    ),
+                      SizedBox(height: AppSizes.h8),
+                      Text(
+                        context.tr(
+                          'quiz_last_score',
+                          args: ['${state.scorePercent}'],
+                        ),
+                        textAlign: TextAlign.center,
+                        style: StylesManager.subtitleRegular(colors.subtitle)
+                            .copyWith(fontSize: AppSizes.sp12),
+                      ),
+                      SizedBox(height: AppSizes.h16),
+                    ],
+                    if (state.attempt == null || !state.passed)
+                      Text(
+                        context.displayText(quiz.retryNoteKey),
+                        textAlign: TextAlign.center,
+                        style:
+                            StylesManager.subtitleRegular(colors.subtitle).copyWith(
+                          fontSize: AppSizes.sp12,
+                          height: 1.45,
+                        ),
+                      ),
                   ],
                 ),
     );

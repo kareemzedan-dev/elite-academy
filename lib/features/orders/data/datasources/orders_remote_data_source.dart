@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:elite_academy/features/orders/data/models/order_model.dart';
+import 'package:elite_academy/features/orders/domain/entities/order_create_file.dart';
 
 abstract class OrdersRemoteDataSource {
   Future<List<OrderModel>> getOrders({String? status, String? type});
@@ -12,6 +13,7 @@ abstract class OrdersRemoteDataSource {
     String? serviceId,
     Map<String, dynamic>? requestFields,
     String? couponCode,
+    OrderCreateFile? attachment,
   });
 
   Future<OrderModel> acceptQuote(String id);

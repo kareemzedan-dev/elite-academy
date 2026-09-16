@@ -9,11 +9,7 @@ import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/features/certificate/domain/entities/certificate_item.dart';
 
 class CertificateCard extends StatelessWidget {
-  const CertificateCard({
-    super.key,
-    required this.item,
-    required this.onTap,
-  });
+  const CertificateCard({super.key, required this.item, required this.onTap});
 
   final CertificateItem item;
   final VoidCallback onTap;
@@ -61,17 +57,19 @@ class CertificateCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: StylesManager.languageLabel(colors.onSurface)
                           .copyWith(
-                        fontSize: AppSizes.sp14,
-                        fontWeight: FontWeight.w700,
-                        height: 1.3,
-                      ),
+                            fontSize: AppSizes.sp14,
+                            fontWeight: FontWeight.w700,
+                            height: 1.3,
+                          ),
                     ),
                     SizedBox(height: AppSizes.h6),
                     Text(
-                      'certificates_completed_on'
-                          .tr(args: [item.dateKey.trOrRaw()]),
-                      style: StylesManager.subtitleRegular(colors.subtitle)
-                          .copyWith(fontSize: AppSizes.sp12),
+                      'certificates_completed_on'.tr(
+                        args: [item.dateKey.trOrRaw()],
+                      ),
+                      style: StylesManager.subtitleRegular(
+                        colors.subtitle,
+                      ).copyWith(fontSize: AppSizes.sp12),
                     ),
                   ],
                 ),

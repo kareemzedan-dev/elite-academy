@@ -43,6 +43,7 @@ class QuizData {
     required this.passingScorePercent,
     required this.retryNoteKey,
     required this.questions,
+    this.lastAttempt,
   });
 
   final String id;
@@ -57,6 +58,32 @@ class QuizData {
   /// Full question pool for this course/test (not the session order).
   final List<QuizQuestion> questions;
 
+  /// Restored attempt when GET quiz (or stored attempt id) provides one.
+  final QuizAttemptEntity? lastAttempt;
+
+  QuizData copyWith({
+    String? id,
+    String? titleKey,
+    int? questionCount,
+    int? durationMinutes,
+    int? passingScorePercent,
+    String? retryNoteKey,
+    List<QuizQuestion>? questions,
+    QuizAttemptEntity? lastAttempt,
+    bool clearLastAttempt = false,
+  }) {
+    return QuizData(
+      id: id ?? this.id,
+      titleKey: titleKey ?? this.titleKey,
+      questionCount: questionCount ?? this.questionCount,
+      durationMinutes: durationMinutes ?? this.durationMinutes,
+      passingScorePercent: passingScorePercent ?? this.passingScorePercent,
+      retryNoteKey: retryNoteKey ?? this.retryNoteKey,
+      questions: questions ?? this.questions,
+      lastAttempt: clearLastAttempt ? null : (lastAttempt ?? this.lastAttempt),
+    );
+  }
+
   static const QuizData empty = QuizData(
     id: '',
     titleKey: '',
@@ -68,20 +95,47 @@ class QuizData {
   );
 }
 
+({List<QuizQuestion> questions, Map<String, int> answers}) quizSessionFromAttempt(
+  QuizData quiz,
+  QuizAttemptEntity attempt,
+) {
+  final byId = {for (final question in quiz.questions) question.id: question};
+  final questions = <QuizQuestion>[];
+  final answers = <String, int>{};
+  for (final answer in attempt.answers) {
+    final question = byId[answer.questionId];
+    if (question == null) continue;
+    answers[answer.questionId] = answer.selectedChoiceIndex;
+    questions.add(
+      question.copyWith(
+        correctIndex: answer.correctChoiceIndex ?? question.correctIndex,
+      ),
+    );
+  }
+  if (questions.isEmpty) {
+    return (questions: quiz.questions, answers: answers);
+  }
+  return (questions: questions, answers: answers);
+}
+
 class QuizAnswerReview {
   const QuizAnswerReview({
     required this.questionNumber,
     required this.questionKey,
     required this.userAnswerKey,
     required this.correctAnswerKey,
-    required this.isCorrect,
+    this.isCorrect,
   });
 
   final int questionNumber;
   final String questionKey;
   final String userAnswerKey;
   final String correctAnswerKey;
-  final bool isCorrect;
+
+  /// Null when the attempt payload does not include correctness.
+  final bool? isCorrect;
+
+  bool get hasCorrectness => isCorrect != null;
 }
 
 class QuizAttemptEntity {

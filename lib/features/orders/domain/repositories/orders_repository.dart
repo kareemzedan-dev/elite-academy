@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:elite_academy/core/error/result.dart';
+import 'package:elite_academy/features/orders/domain/entities/order_create_file.dart';
 import 'package:elite_academy/features/orders/domain/entities/order_item.dart';
 
 abstract class OrdersRepository {
@@ -13,6 +14,7 @@ abstract class OrdersRepository {
     String? serviceId,
     Map<String, dynamic>? requestFields,
     String? couponCode,
+    OrderCreateFile? attachment,
   });
 
   Future<Result<OrderItem>> acceptQuote(String id);

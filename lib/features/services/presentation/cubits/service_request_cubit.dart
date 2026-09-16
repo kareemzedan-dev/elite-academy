@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:elite_academy/core/error/failures.dart';
+import 'package:elite_academy/features/orders/domain/entities/order_create_file.dart';
 import 'package:elite_academy/features/orders/domain/entities/order_item.dart';
 import 'package:elite_academy/features/orders/domain/usecases/create_order_usecase.dart';
 import 'package:elite_academy/features/services/domain/entities/service_item.dart';
@@ -36,17 +37,17 @@ class ServiceRequestState extends Equatable {
 
   static const List<int> sessionOptions = [1, 2, 3, 4, 5, 6, 8, 10];
 
-  bool get canSubmit {
-    if (isSubmitting || isPickingFile) return false;
+  bool get isFormValid {
     switch (service.formType) {
       case ServiceFormType.customQuote:
-        return description.trim().isNotEmpty;
       case ServiceFormType.thesis:
         return description.trim().isNotEmpty;
       case ServiceFormType.lessons:
         return subject.trim().isNotEmpty && level.trim().isNotEmpty;
     }
   }
+
+  bool get canSubmit => isFormValid && !isSubmitting && !isPickingFile;
 
   ServiceRequestState copyWith({
     String? description,
@@ -168,59 +169,131 @@ class ServiceRequestCubit extends Cubit<ServiceRequestState> {
 
   /// Builds request payload from local form state — no network.
   Map<String, dynamic>? buildRequestFields() {
-    if (!state.canSubmit) return null;
+    if (!state.isFormValid) return null;
+    final fields = _mapRequestFields();
+    if (state.service.formType != ServiceFormType.lessons) {
+      final text = state.description.trim();
+      fields.putIfAbsent('topic', () => text);
+      fields.putIfAbsent('description', () => text);
+    }
+    return fields;
+  }
 
+  Map<String, dynamic> _mapRequestFields() {
+    final schema = state.service.requestFormFields;
+    if (schema.isNotEmpty) {
+      return _fieldsFromSchema(schema);
+    }
+    return _fallbackFields();
+  }
+
+  Map<String, dynamic> _fieldsFromSchema(List<ServiceFormField> schema) {
     final fields = <String, dynamic>{};
+    for (final field in schema) {
+      final value = _valueForField(field);
+      if (value == null) continue;
+      if (value is String && value.isEmpty) continue;
+      fields[field.key] = value;
+    }
+    return fields;
+  }
+
+  Object? _valueForField(ServiceFormField field) {
+    if (field.isFile) {
+      return null;
+    }
+    switch (field.key) {
+      case 'subject':
+        return state.subject.trim();
+      case 'level':
+        return state.level.trim();
+      case 'sessions':
+        return state.sessions;
+      default:
+        return state.description.trim();
+    }
+  }
+
+  Map<String, dynamic> _fallbackFields() {
     switch (state.service.formType) {
       case ServiceFormType.customQuote:
       case ServiceFormType.thesis:
-        fields['description'] = state.description.trim();
-        final file = state.uploadedFile;
-        if (file != null) {
-          fields['fileName'] = file.name;
-        }
+        final text = state.description.trim();
+        return {
+          'description': text,
+          'topic': text,
+        };
       case ServiceFormType.lessons:
-        fields['subject'] = state.subject.trim();
-        fields['level'] = state.level.trim();
-        fields['sessions'] = state.sessions;
+        return {
+          'subject': state.subject.trim(),
+          'level': state.level.trim(),
+          'sessions': state.sessions,
+        };
     }
-    return fields;
+  }
+
+  OrderCreateFile? attachmentFromPickedFile() {
+    final file = state.uploadedFile;
+    if (file == null) return null;
+    return OrderCreateFile(path: file.path, filename: file.name);
   }
 
   /// Quote requests are created on this explicit final submit (no receipt step).
   Future<OrderItem?> submitQuoteRequest() async {
     debugPrint('[OrderFlow] Final submit clicked (quote service)');
-    if (!state.canSubmit || state.isSubmitting) return null;
-    if (!state.service.isQuote) return null;
+    if (state.isSubmitting) {
+      debugPrint('[OrderFlow] Duplicate submit ignored');
+      return null;
+    }
+    if (state.createdOrder != null) {
+      debugPrint('[OrderFlow] Reusing existing order id=${state.createdOrder!.id}');
+      return state.createdOrder;
+    }
+    if (!state.isFormValid || !state.service.isQuote) return null;
 
     debugPrint('[OrderFlow] Validation passed');
-    emit(state.copyWith(isSubmitting: true, clearFailure: true));
-
     final fields = buildRequestFields();
     if (fields == null) {
-      emit(state.copyWith(isSubmitting: false));
+      debugPrint('[OrderFlow] Validation failed → empty request fields');
       return null;
     }
 
+    emit(state.copyWith(isSubmitting: true, clearFailure: true));
     debugPrint('[OrderFlow] Creating order → POST');
-    final result = await _createOrderUseCase(
-      type: 'service',
-      serviceId: state.service.id,
-      requestFields: fields,
-    );
+    try {
+      final result = await _createOrderUseCase(
+        type: 'service',
+        serviceId: state.service.id,
+        requestFields: fields,
+        attachment: attachmentFromPickedFile(),
+      );
 
-    return result.fold(
-      onFailure: (failure) {
-        emit(state.copyWith(isSubmitting: false, failure: failure));
-        return null;
-      },
-      onSuccess: (order) {
-        debugPrint(
-          '[OrderFlow] Order created successfully id=${order.id}',
+      if (isClosed) return null;
+      return result.fold(
+        onFailure: (failure) {
+          emit(state.copyWith(isSubmitting: false, failure: failure));
+          return null;
+        },
+        onSuccess: (order) {
+          debugPrint(
+            '[OrderFlow] Order created successfully id=${order.id}',
+          );
+          emit(state.copyWith(isSubmitting: false, createdOrder: order));
+          return order;
+        },
+      );
+    } catch (error, stack) {
+      debugPrint('[OrderFlow] Creating order failed: $error');
+      debugPrint('$stack');
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            isSubmitting: false,
+            failure: UnknownFailure(message: error.toString()),
+          ),
         );
-        emit(state.copyWith(isSubmitting: false, createdOrder: order));
-        return order;
-      },
-    );
+      }
+      return null;
+    }
   }
 }

@@ -131,8 +131,10 @@ class _OrderSummaryBodyState extends State<_OrderSummaryBody> {
           else
             PaymentDetailsSection(
               payment: data.payment,
-              showMethodPicker: data.isService,
+              ways: state.paymentWays,
+              selectedWayId: state.selectedWayId,
               selectedMethod: state.method,
+              onWayChanged: cubit.selectWay,
               onMethodChanged: cubit.selectMethod,
             ),
         ],

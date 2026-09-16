@@ -1,4 +1,3 @@
-import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/features/certificate/domain/entities/certificate_entity.dart';
 import 'package:elite_academy/features/certificate/domain/entities/certificate_item.dart';
 import 'package:elite_academy/features/certificate/domain/entities/certificate_verification_entity.dart';
@@ -17,6 +16,8 @@ class CertificateModel extends CertificateEntity {
     super.lecturesCount,
     super.hoursCount,
     super.grade,
+    super.studentName,
+    super.imageUrl,
   });
 
   factory CertificateModel.fromJson(Map<String, dynamic> json) {
@@ -51,7 +52,8 @@ class CertificateModel extends CertificateEntity {
       userId: _extractId(json['userId']),
       courseId: courseId,
       certificateNumber: (json['certificateNumber'] ?? '').toString(),
-      issuedAt: _parseDateTime(json['issuedAt']) ??
+      issuedAt:
+          _parseDateTime(json['issuedAt']) ??
           _parseDateTime(json['createdAt']) ??
           DateTime.now(),
       pdfUrl: _nullableUrl(json['pdfUrl']),
@@ -61,6 +63,11 @@ class CertificateModel extends CertificateEntity {
       lecturesCount: lecturesCount,
       hoursCount: hoursCount,
       grade: json['grade'] == null ? null : _asNullableDouble(json['grade']),
+      studentName:
+          _extractName(json['userId']) ??
+          json['studentName']?.toString() ??
+          json['fullName']?.toString(),
+      imageUrl: _nullableUrl(json['imageUrl']),
     );
   }
 
@@ -71,6 +78,14 @@ class CertificateModel extends CertificateEntity {
     return (value ?? '').toString();
   }
 
+  static String? _extractName(dynamic value) {
+    if (value is Map) {
+      final name = (value['fullName'] ?? value['name'] ?? '').toString().trim();
+      if (name.isNotEmpty) return name;
+    }
+    return null;
+  }
+
   static String? _nullableUrl(dynamic value) {
     final raw = value?.toString().trim();
     if (raw == null || raw.isEmpty || raw.toLowerCase() == 'null') {
@@ -79,23 +94,7 @@ class CertificateModel extends CertificateEntity {
     return raw;
   }
 
-  CertificateItem toItem() {
-    final date =
-        '${issuedAt.year}-${issuedAt.month.toString().padLeft(2, '0')}-${issuedAt.day.toString().padLeft(2, '0')}';
-    return CertificateItem(
-      id: id,
-      titleKey: courseTitle ?? certificateNumber,
-      dateKey: date,
-      thumbnailAsset: courseThumbnailUrl?.trim() ?? '',
-      certificateAsset: pdfUrl ?? AssetsManager.certificateImage,
-      rating: ratingAvg > 0 ? ratingAvg : 5.0,
-      maxRating: 5.0,
-      lecturesCount: lecturesCount,
-      hoursCount: hoursCount,
-      pdfUrl: pdfUrl,
-      grade: grade,
-    );
-  }
+  CertificateItem toItem() => CertificateItem.fromEntity(this);
 }
 
 class CertificateVerificationModel extends CertificateVerificationEntity {

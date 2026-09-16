@@ -22,6 +22,7 @@ class AssignmentModel {
     final course = json['course'];
     final courseMap =
         course is Map ? Map<String, dynamic>.from(course) : null;
+    final sectionRef = (json['sectionRef'] ?? '').toString().trim();
 
     AssignmentStatus status = AssignmentStatus.upload;
     AssignmentFile? file;
@@ -39,19 +40,42 @@ class AssignmentModel {
       if (fileName != null || fileUrl != null) {
         file = AssignmentFile(name: fileName ?? 'submission', path: fileUrl);
       }
-      if (subStatus == 'graded') {
+      final submittedAt = _formatDate(
+        submission['submittedAt']?.toString(),
+      );
+      if (subStatus == 'graded' || score != null) {
         status = AssignmentStatus.graded;
         if (score != null && maxScore > 0) {
           scorePercent = ((score / maxScore) * 100).round();
         }
-      } else if (subStatus == 'pending_review') {
+      } else {
         status = AssignmentStatus.submitted;
       }
+      return AssignmentModel(
+        data: AssignmentData(
+          sectionTitleKey: sectionRef.isNotEmpty
+              ? sectionRef
+              : 'assignment_section_title',
+          titleKey: (json['title'] ?? '').toString(),
+          bodyKey: (json['description'] ?? '').toString(),
+          deadline: _formatDate(due),
+          maxPoints: maxScore,
+          courseTitleKey: (courseMap?['title'] ?? '').toString(),
+          teacherNotesKey: teacherNotes,
+          scorePercent: scorePercent,
+          submittedAtLabel: submittedAt.isEmpty ? null : submittedAt,
+        ),
+        submissionId: submissionId,
+        status: status,
+        file: file,
+      );
     }
 
     return AssignmentModel(
       data: AssignmentData(
-        sectionTitleKey: 'assignment_section_title',
+        sectionTitleKey: sectionRef.isNotEmpty
+            ? sectionRef
+            : 'assignment_section_title',
         titleKey: (json['title'] ?? '').toString(),
         bodyKey: (json['description'] ?? '').toString(),
         deadline: _formatDate(due),
@@ -59,7 +83,6 @@ class AssignmentModel {
         courseTitleKey: (courseMap?['title'] ?? '').toString(),
         teacherNotesKey: teacherNotes,
         scorePercent: scorePercent,
-        passingPercent: 70,
       ),
       submissionId: submissionId,
       status: status,

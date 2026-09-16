@@ -10,13 +10,13 @@ import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/core/widgets/score_ring.dart';
 import 'package:elite_academy/core/widgets/secondary_button.dart';
 import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
-import 'package:elite_academy/features/assignment/domain/entities/assignment_models.dart'
-    show AssignmentStatus;
+import 'package:elite_academy/features/assignment/domain/entities/assignment_models.dart';
 import 'package:elite_academy/features/assignment/domain/usecases/get_assignment_usecase.dart';
 import 'package:elite_academy/features/assignment/domain/usecases/submit_assignment_usecase.dart';
 import 'package:elite_academy/features/assignment/presentation/cubits/assignment_cubit.dart';
@@ -71,7 +71,9 @@ class _AssignmentBody extends StatelessWidget {
       return FeatureSheetScaffold(
         title: context.tr('assignment_section_title'),
         backStyle: FeatureBackStyle.navy,
-        body: Center(
+        body: AppPullRefresh.fill(
+          onRefresh: cubit.refresh,
+          child: Center(
           child: Padding(
             padding: EdgeInsets.all(AppSizes.p24),
             child: Column(
@@ -90,6 +92,7 @@ class _AssignmentBody extends StatelessWidget {
                 ),
               ],
             ),
+          ),
           ),
         ),
       );
@@ -124,7 +127,10 @@ class _AssignmentBody extends StatelessWidget {
                 ),
         ),
       ),
-      body: ListView(
+      body: AppPullRefresh(
+        onRefresh: cubit.refresh,
+        child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsetsDirectional.only(
           start: AppSizes.p20,
           end: AppSizes.p20,
@@ -133,18 +139,29 @@ class _AssignmentBody extends StatelessWidget {
         ),
         children: [
           AssignmentDetailsHeader(data: state.data!),
+          if (state.failure != null) ...[
+            SizedBox(height: AppSizes.h12),
+            Text(
+              failureMessage(state.failure!),
+              style: StylesManager.subtitleRegular(ColorsManager.error).copyWith(
+                fontSize: AppSizes.sp12,
+              ),
+            ),
+          ],
           SizedBox(height: AppSizes.h20),
           if (state.status == AssignmentStatus.upload)
             AssignmentUploadSection(
               file: state.file,
               onPick: cubit.pickFile,
             )
-          else if (state.file != null)
+          else
             AssignmentSubmittedSection(
-              file: state.file!,
-              onOpenResult: cubit.openGradedResult,
+              file: state.file ??
+                  const AssignmentFile(name: 'submission'),
+              submittedAtLabel: state.data!.submittedAtLabel,
             ),
         ],
+      ),
       ),
     );
   }
@@ -181,7 +198,10 @@ class _AssignmentGradedBody extends StatelessWidget {
           ),
         ),
       ),
-      body: ListView(
+      body: AppPullRefresh(
+        onRefresh: cubit.refresh,
+        child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsetsDirectional.only(
           start: AppSizes.p20,
           end: AppSizes.p20,
@@ -230,10 +250,7 @@ class _AssignmentGradedBody extends StatelessWidget {
                       Text(
                         context.tr(
                           'assignment_graded_body',
-                          args: [
-                            '${data.scorePercent}',
-                            '${data.passingPercent}',
-                          ],
+                          args: ['${data.scorePercent}'],
                         ),
                         style: StylesManager.subtitleRegular(colors.subtitle)
                             .copyWith(
@@ -294,6 +311,7 @@ class _AssignmentGradedBody extends StatelessWidget {
             ),
           ],
         ],
+      ),
       ),
     );
   }

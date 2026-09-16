@@ -18,6 +18,10 @@ class RegisterCubit extends Cubit<RegisterState> {
   final confirmPasswordController = TextEditingController();
   final formKey = GlobalKey<FormState>();
 
+  void setPhoneCountryCode(String code) {
+    emit(state.copyWith(phoneCountryCode: code));
+  }
+
   void toggleTerms(bool value) {
     emit(
       state.copyWith(

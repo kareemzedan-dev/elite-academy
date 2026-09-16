@@ -2,6 +2,7 @@ import 'package:elite_academy/core/error/result.dart';
 import 'package:elite_academy/features/chat/domain/entities/chat_attachment.dart';
 import 'package:elite_academy/features/chat/domain/entities/chat_conversation.dart';
 import 'package:elite_academy/features/chat/domain/entities/chat_message.dart';
+import 'package:elite_academy/features/chat/domain/entities/chat_thread_target.dart';
 
 enum ChatUploadKind { image, video, document, audio, voice }
 
@@ -10,6 +11,8 @@ class ChatUploadRequest {
     required this.kind,
     required this.filePath,
     required this.clientMessageId,
+    this.type = ChatConversationType.support,
+    this.conversationId,
     this.fileName,
     this.mimeType,
     this.durationSeconds,
@@ -17,6 +20,8 @@ class ChatUploadRequest {
   });
 
   final ChatUploadKind kind;
+  final ChatConversationType type;
+  final String? conversationId;
   final String filePath;
   final String clientMessageId;
   final String? fileName;
@@ -78,21 +83,40 @@ class ChatTypingEvent {
 }
 
 abstract class ChatRepository {
-  Future<Result<ChatConversation>> ensureConversation();
+  Future<Result<ChatConversation>> ensureSupportConversation();
+
+  Future<Result<ChatConversation>> ensureInstructorConversation({
+    required String instructorId,
+    required String courseId,
+  });
+
+  Future<Result<ChatConversation>> ensureServiceConversation({
+    required String orderId,
+  });
+
+  Future<Result<ChatInbox>> getInbox();
 
   Future<Result<ChatMessagesPage>> getMessages({
+    required ChatConversationType type,
+    String? conversationId,
     String? cursor,
     int limit = 50,
   });
 
   Future<Result<ChatMessage>> sendMessage({
+    required ChatConversationType type,
+    String? conversationId,
     required String message,
     required String clientMessageId,
   });
 
   Future<Result<ChatMessage>> uploadAttachment(ChatUploadRequest request);
 
-  Future<Result<int>> markRead({String? upToMessageId});
+  Future<Result<int>> markRead({
+    required ChatConversationType type,
+    String? conversationId,
+    String? upToMessageId,
+  });
 
   Future<void> connectRealtime();
 

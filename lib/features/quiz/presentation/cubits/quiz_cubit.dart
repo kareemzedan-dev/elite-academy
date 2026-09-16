@@ -18,6 +18,7 @@ class QuizState extends Equatable {
     this.loadFailure,
     this.submitFailure,
     this.attempt,
+    this.elapsedSeconds,
   });
 
   final QuizData data;
@@ -30,6 +31,7 @@ class QuizState extends Equatable {
   final Failure? loadFailure;
   final Failure? submitFailure;
   final QuizAttemptEntity? attempt;
+  final int? elapsedSeconds;
 
   bool get hasStarted => started;
 
@@ -38,9 +40,16 @@ class QuizState extends Equatable {
   int get currentQuestionNumber =>
       sessionQuestions.isEmpty ? 0 : index + 1;
 
-  int get totalQuestions => sessionQuestions.isEmpty
-      ? data.questionCount.clamp(0, data.questions.length)
-      : sessionQuestions.length;
+  int get totalQuestions {
+    final fromAttempt = (attempt?.correctCount ?? 0) + (attempt?.wrongCount ?? 0);
+    if (fromAttempt > 0) return fromAttempt;
+    if (attempt != null && attempt!.answers.isNotEmpty) {
+      return attempt!.answers.length;
+    }
+    if (sessionQuestions.isNotEmpty) return sessionQuestions.length;
+    if (data.questionCount > 0) return data.questionCount;
+    return data.questions.length;
+  }
 
   QuizQuestion get currentQuestion {
     if (sessionQuestions.isEmpty) {
@@ -80,10 +89,13 @@ class QuizState extends Equatable {
   bool get passed =>
       attempt?.passed ?? (scorePercent >= data.passingScorePercent);
 
-  String get timeSpentKey {
-    final seconds = attempt?.timeSpentSeconds;
-    if (seconds == null) return 'quiz_time_spent_value';
-    final minutes = (seconds / 60).floor();
+  int? get timeSpentSeconds =>
+      attempt?.timeSpentSeconds ?? elapsedSeconds;
+
+  String get timeSpentDisplay {
+    final seconds = timeSpentSeconds;
+    if (seconds == null || seconds < 0) return '—';
+    final minutes = seconds ~/ 60;
     final rem = seconds % 60;
     return '$minutes:${rem.toString().padLeft(2, '0')}';
   }
@@ -137,7 +149,7 @@ class QuizState extends Equatable {
             : '';
 
     final isCorrect = attemptAnswer?.isCorrect ??
-        (correctIndex >= 0 ? selected == correctIndex : false);
+        (correctIndex >= 0 ? selected == correctIndex : null);
 
     return QuizAnswerReview(
       questionNumber: i + 1,
@@ -159,9 +171,11 @@ class QuizState extends Equatable {
     Failure? loadFailure,
     Failure? submitFailure,
     QuizAttemptEntity? attempt,
+    int? elapsedSeconds,
     bool clearLoadFailure = false,
     bool clearSubmitFailure = false,
     bool clearAttempt = false,
+    bool clearElapsed = false,
   }) {
     return QuizState(
       data: data ?? this.data,
@@ -175,6 +189,8 @@ class QuizState extends Equatable {
       submitFailure:
           clearSubmitFailure ? null : (submitFailure ?? this.submitFailure),
       attempt: clearAttempt ? null : (attempt ?? this.attempt),
+      elapsedSeconds:
+          clearElapsed ? null : (elapsedSeconds ?? this.elapsedSeconds),
     );
   }
 
@@ -190,6 +206,7 @@ class QuizState extends Equatable {
         loadFailure,
         submitFailure,
         attempt,
+        elapsedSeconds,
       ];
 }
 
@@ -200,6 +217,8 @@ class QuizCubit extends Cubit<QuizState> {
     required GetQuizAttemptUseCase getQuizAttemptUseCase,
     required this.quizId,
     QuizData? data,
+    this.courseId,
+    this.courseTitle,
   })  : _getQuizUseCase = getQuizUseCase,
         _submitQuizAttemptUseCase = submitQuizAttemptUseCase,
         _getQuizAttemptUseCase = getQuizAttemptUseCase,
@@ -214,6 +233,10 @@ class QuizCubit extends Cubit<QuizState> {
   final SubmitQuizAttemptUseCase _submitQuizAttemptUseCase;
   final GetQuizAttemptUseCase _getQuizAttemptUseCase;
   final String quizId;
+  final String? courseId;
+  final String? courseTitle;
+  bool _submitInFlight = false;
+  DateTime? _startedAt;
 
   Future<void> load() async {
     if (quizId.isEmpty) {
@@ -234,17 +257,39 @@ class QuizCubit extends Cubit<QuizState> {
       onFailure: (failure) => emit(
         state.copyWith(isLoading: false, loadFailure: failure),
       ),
-      onSuccess: (quiz) => emit(
-        state.copyWith(
-          data: quiz,
-          isLoading: false,
-          clearLoadFailure: true,
-        ),
-      ),
+      onSuccess: (quiz) => emit(_stateFromQuiz(quiz, quiz.lastAttempt)),
+    );
+  }
+
+  QuizState _stateFromQuiz(QuizData quiz, QuizAttemptEntity? attempt) {
+    if (attempt == null) {
+      return state.copyWith(
+        data: quiz,
+        isLoading: false,
+        started: false,
+        sessionQuestions: const [],
+        answers: const {},
+        clearAttempt: true,
+        clearLoadFailure: true,
+        clearElapsed: true,
+      );
+    }
+    final session = quizSessionFromAttempt(quiz, attempt);
+    return state.copyWith(
+      data: quiz,
+      isLoading: false,
+      started: false,
+      attempt: attempt,
+      sessionQuestions: session.questions,
+      answers: session.answers,
+      elapsedSeconds: attempt.timeSpentSeconds,
+      clearLoadFailure: true,
     );
   }
 
   void startQuiz() {
+    _submitInFlight = false;
+    _startedAt = DateTime.now();
     final pool = List<QuizQuestion>.of(state.data.questions);
     final takeCount = state.data.questionCount.clamp(0, pool.length);
     emit(
@@ -255,6 +300,7 @@ class QuizCubit extends Cubit<QuizState> {
         started: true,
         clearAttempt: true,
         clearSubmitFailure: true,
+        clearElapsed: true,
       ),
     );
   }
@@ -286,6 +332,9 @@ class QuizCubit extends Cubit<QuizState> {
   }
 
   Future<bool> completeQuiz() async {
+    if (_submitInFlight || state.isSubmitting) return false;
+    if (state.attempt != null) return true;
+
     final quizId = state.data.id;
     if (quizId.isEmpty) {
       emit(
@@ -296,6 +345,7 @@ class QuizCubit extends Cubit<QuizState> {
       return false;
     }
 
+    _submitInFlight = true;
     emit(state.copyWith(isSubmitting: true, clearSubmitFailure: true));
 
     final payload = [
@@ -314,10 +364,12 @@ class QuizCubit extends Cubit<QuizState> {
 
     return result.fold(
       onFailure: (failure) {
+        _submitInFlight = false;
         emit(state.copyWith(isSubmitting: false, submitFailure: failure));
         return false;
       },
       onSuccess: (attempt) {
+        _submitInFlight = false;
         final enrichedQuestions = state.sessionQuestions.map((question) {
           final answer = attempt.answers
               .where((a) => a.questionId == question.id)
@@ -331,6 +383,9 @@ class QuizCubit extends Cubit<QuizState> {
             isSubmitting: false,
             attempt: attempt,
             sessionQuestions: enrichedQuestions,
+            elapsedSeconds: _startedAt == null
+                ? null
+                : DateTime.now().difference(_startedAt!).inSeconds,
             clearSubmitFailure: true,
           ),
         );
@@ -347,11 +402,7 @@ class QuizCubit extends Cubit<QuizState> {
         state.copyWith(isLoading: false, loadFailure: failure),
       ),
       onSuccess: (attempt) => emit(
-        state.copyWith(
-          isLoading: false,
-          attempt: attempt,
-          clearLoadFailure: true,
-        ),
+        _stateFromQuiz(state.data, attempt).copyWith(isLoading: false),
       ),
     );
   }

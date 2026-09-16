@@ -162,13 +162,17 @@ class _CourseThumb extends StatelessWidget {
                     width: AppSizes.w(30),
                     height: AppSizes.w(30),
                     child: Center(
-                      child: AppAssetIcon(
-                        AssetsManager.heartIcon,
-                        size: AppSizes.sp15,
-                        color: course.isFavorite
-                            ? ColorsManager.error
-                            : const Color(0xFFB0B0B0),
-                      ),
+                      child: course.isFavorite
+                          ? Icon(
+                              Icons.favorite_rounded,
+                              size: AppSizes.sp15,
+                              color: ColorsManager.error,
+                            )
+                          : AppAssetIcon(
+                              AssetsManager.heartIcon,
+                              size: AppSizes.sp15,
+                              color: const Color(0xFFB0B0B0),
+                            ),
                     ),
                   ),
                 ),

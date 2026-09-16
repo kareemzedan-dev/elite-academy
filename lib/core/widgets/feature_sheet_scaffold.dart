@@ -130,22 +130,21 @@ class _FeatureBackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final isDark = context.isDarkMode;
 
     final Color bg;
     final Color iconColor;
-    BorderSide? side;
+    final BorderSide side;
 
     switch (style) {
       case FeatureBackStyle.navy:
         bg = colors.buttonBackground.withValues(alpha: 0.9);
-        iconColor =  ColorsManager.white;
+        iconColor = ColorsManager.white;
         side = BorderSide(
           color: ColorsManager.white.withValues(alpha: 0.35),
           width: AppSizes.w(1),
         );
       case FeatureBackStyle.light:
-          side = BorderSide(
+        side = BorderSide(
           color: ColorsManager.white.withValues(alpha: 0.35),
           width: AppSizes.w(1),
         );
@@ -155,7 +154,7 @@ class _FeatureBackButton extends StatelessWidget {
 
     return Material(
       color: bg,
-      shape: CircleBorder(side: side ?? BorderSide.none),
+      shape: CircleBorder(side: side),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onPressed,

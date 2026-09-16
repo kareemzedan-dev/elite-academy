@@ -6,6 +6,7 @@ import 'package:elite_academy/core/error/failures.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/shimmer/app_shimmer.dart';
 import 'package:elite_academy/features/instructor/domain/entities/instructor_analytics_entity.dart';
@@ -59,7 +60,9 @@ class _Body extends StatelessWidget {
               ),
             ),
           ),
-        InstructorAnalyticsStatus.error => Center(
+        InstructorAnalyticsStatus.error => AppPullRefresh.fill(
+            onRefresh: context.read<InstructorAnalyticsCubit>().refresh,
+            child: Center(
             child: Padding(
               padding: EdgeInsets.all(AppSizes.p24),
               child: Text(
@@ -69,6 +72,7 @@ class _Body extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: StylesManager.subtitleRegular(colors.subtitle),
               ),
+            ),
             ),
           ),
         InstructorAnalyticsStatus.loaded => _Loaded(bundle: state.bundle!),
@@ -117,7 +121,10 @@ class _Loaded extends StatelessWidget {
       );
     }
 
-    return ListView(
+    return AppPullRefresh(
+      onRefresh: context.read<InstructorAnalyticsCubit>().refresh,
+      child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.all(AppSizes.p16),
       children: [
         card(
@@ -168,6 +175,7 @@ class _Loaded extends StatelessWidget {
           SizedBox(height: AppSizes.h10),
         ],
       ],
+    ),
     );
   }
 }

@@ -2,9 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/error/failure_message.dart';
+import 'package:elite_academy/core/widgets/app_error_sheet.dart';
 import 'package:elite_academy/core/error/failures.dart';
-import 'package:elite_academy/core/theme/colors_manager.dart';
-import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
@@ -55,8 +54,14 @@ class _ChangePasswordBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<ChangePasswordCubit>();
 
-    return BlocBuilder<ChangePasswordCubit, ChangePasswordState>(
-      builder: (context, state) {
+    return BlocListener<ChangePasswordCubit, ChangePasswordState>(
+      listenWhen: (previous, current) =>
+          previous.failure != current.failure && current.failure != null,
+      listener: (context, state) {
+        showErrorPopup(context, _passwordFailureMessage(state.failure!));
+      },
+      child: BlocBuilder<ChangePasswordCubit, ChangePasswordState>(
+        builder: (context, state) {
         return FeatureSheetScaffold(
           title: 'change_password_title'.tr(),
           backStyle: FeatureBackStyle.navy,
@@ -118,20 +123,12 @@ class _ChangePasswordBody extends StatelessWidget {
                   validator: cubit.validateConfirm,
                   textInputAction: TextInputAction.done,
                 ),
-                if (state.failure != null) ...[
-                  SizedBox(height: AppSizes.h16),
-                  Text(
-                    _passwordFailureMessage(state.failure!),
-                    textAlign: TextAlign.start,
-                    style: StylesManager.subtitleRegular(ColorsManager.error)
-                        .copyWith(fontSize: AppSizes.sp13, height: 1.4),
-                  ),
-                ],
               ],
             ),
           ),
         );
-      },
+        },
+      ),
     );
   }
 }

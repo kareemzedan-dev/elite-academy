@@ -12,6 +12,9 @@ class ShellTabNavigator extends InheritedWidget {
 
   static const int home = 0;
   static const int learning = 1;
+  static const int services = 2;
+  static const int orders = 3;
+  static const int profile = 4;
 
   static ShellTabNavigator? maybeOf(BuildContext context) {
     return context.dependOnInheritedWidgetOfExactType<ShellTabNavigator>();

@@ -1,14 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/network/token_storage.dart';
 import 'package:elite_academy/features/authentication/domain/usecases/login_usecase.dart';
 import 'package:elite_academy/features/authentication/presentation/cubits/login_state.dart';
 
 class LoginCubit extends Cubit<LoginState> {
-  LoginCubit({required LoginUseCase loginUseCase})
-      : _loginUseCase = loginUseCase,
-        super(const LoginState());
+  LoginCubit({
+    required LoginUseCase loginUseCase,
+    required TokenStorage tokenStorage,
+  })  : _loginUseCase = loginUseCase,
+        _tokenStorage = tokenStorage,
+        super(const LoginState()) {
+    unawaited(_hydrateRememberedEmail());
+  }
 
   final LoginUseCase _loginUseCase;
+  final TokenStorage _tokenStorage;
 
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
@@ -16,6 +25,13 @@ class LoginCubit extends Cubit<LoginState> {
 
   void toggleRememberMe(bool value) {
     emit(state.copyWith(rememberMe: value));
+  }
+
+  Future<void> _hydrateRememberedEmail() async {
+    final email = await _tokenStorage.rememberedEmail();
+    if (email == null || isClosed) return;
+    emailController.text = email;
+    emit(state.copyWith(rememberMe: true));
   }
 
   Future<bool> submit() async {
@@ -33,6 +49,7 @@ class LoginCubit extends Cubit<LoginState> {
         return false;
       },
       onSuccess: (session) {
+        unawaited(_persistRememberMe());
         emit(
           state.copyWith(
             status: AuthStatus.success,
@@ -43,6 +60,14 @@ class LoginCubit extends Cubit<LoginState> {
         return true;
       },
     );
+  }
+
+  Future<void> _persistRememberMe() async {
+    if (state.rememberMe) {
+      await _tokenStorage.saveRememberedEmail(emailController.text.trim());
+    } else {
+      await _tokenStorage.clearRememberedEmail();
+    }
   }
 
   @override

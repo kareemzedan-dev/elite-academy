@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/error/failure_message.dart';
 import 'package:elite_academy/core/error/failures.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
 import 'package:elite_academy/features/catalog/domain/usecases/get_categories_usecase.dart';
@@ -33,7 +34,7 @@ class _CategoriesBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppSizes.init(context);
-    final crossAxisCount = AppSizes.isTablet || AppSizes.isDesktop ? 4 : 3;
+    final crossAxisCount = AppSizes.categoryGridCrossAxisCount;
 
     return FeatureSheetScaffold(
       title: context.tr('categories_title'),
@@ -42,22 +43,31 @@ class _CategoriesBody extends StatelessWidget {
         builder: (context, state) {
           return switch (state.status) {
             CategoriesStatus.loading => const CategoryGridShimmer(),
-            CategoriesStatus.error => Center(
-                child: TextButton.icon(
-                  onPressed: context.read<CategoriesCubit>().load,
-                  icon: const Icon(Icons.refresh),
-                  label: Text(
-                    failureMessage(
-                      state.failure ??
-                          const UnknownFailure(message: 'error_unknown'),
+            CategoriesStatus.error => AppPullRefresh.fill(
+                onRefresh: context.read<CategoriesCubit>().refresh,
+                child: Center(
+                  child: TextButton.icon(
+                    onPressed: context.read<CategoriesCubit>().load,
+                    icon: const Icon(Icons.refresh),
+                    label: Text(
+                      failureMessage(
+                        state.failure ??
+                            const UnknownFailure(message: 'error_unknown'),
+                      ),
                     ),
                   ),
                 ),
               ),
-            CategoriesStatus.empty => Center(
-                child: Text(context.tr('error_not_found')),
+            CategoriesStatus.empty => AppPullRefresh.fill(
+                onRefresh: context.read<CategoriesCubit>().refresh,
+                child: Center(
+                  child: Text(context.tr('error_not_found')),
+                ),
               ),
-            CategoriesStatus.loaded => GridView.builder(
+            CategoriesStatus.loaded => AppPullRefresh(
+                onRefresh: context.read<CategoriesCubit>().refresh,
+                child: GridView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsetsDirectional.only(
                   start: AppSizes.p16,
                   end: AppSizes.p16,
@@ -85,6 +95,7 @@ class _CategoriesBody extends StatelessWidget {
                     },
                   );
                 },
+              ),
               ),
           };
         },

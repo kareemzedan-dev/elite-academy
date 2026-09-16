@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/features/learning/domain/entities/lesson_entity.dart';
 import 'package:elite_academy/features/lesson_player/domain/entities/lesson_player_data.dart';
 import 'package:elite_academy/features/lesson_player/domain/lesson_playback_resolver.dart';
@@ -23,6 +25,16 @@ class LessonToPlayerMapper {
       expires: lesson.playbackExpires,
       embedUrl: lesson.embedUrl,
     );
+    debugPrint('[VideoDebug] rawUrl=${lesson.videoUrl}');
+    debugPrint(
+      '[VideoDebug] provider=${playback.usesBunnyPlayer ? 'bunny' : playback.usesDirectPlayer ? 'direct' : 'none'}',
+    );
+    debugPrint('[VideoDebug] videoId=${playback.bunny?.videoId}');
+    debugPrint('[VideoDebug] libraryId=${playback.bunny?.libraryId}');
+    debugPrint('[VideoDebug] embedUrl=${playback.bunny?.resolveEmbedUrl()}');
+    debugPrint(
+      '[VideoDebug] playerType=${playback.bunny?.preferOfficialEmbed == true ? 'official-embed' : playback.usesBunnyPlayer ? 'cdn-hls' : playback.usesDirectPlayer ? 'video_player' : 'unavailable'}',
+    );
     final resolvedVideoUrl = playback.directUrl ??
         (playback.usesBunnyPlayer
             ? null
@@ -34,9 +46,19 @@ class LessonToPlayerMapper {
       progress: progress,
       positionLabel: _formatDuration(position),
       durationTotalLabel: _formatDuration(totalSeconds),
-      thumbnailAsset: '',
+      thumbnailAsset: resolveVideoThumbnail(
+        apiThumbnail: lesson.thumbnailUrl,
+        videoUrl: lesson.videoUrl,
+        bunnyVideoId: lesson.bunnyVideoId,
+        bunnyLibraryId: lesson.bunnyLibraryId,
+        embedUrl: lesson.embedUrl,
+        fallbackAsset: AssetsManager.videoThum,
+      ),
       videoUrl: resolvedVideoUrl,
       playback: playback,
+      locked: lesson.locked,
+      quizId: lesson.quizId,
+      assignmentId: lesson.assignmentId,
       aboutKey: lesson.aboutText ?? lesson.title,
       attachments: [
         for (final attachment in lesson.attachments)

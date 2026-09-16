@@ -1,9 +1,8 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/error/failures.dart';
-import 'package:elite_academy/core/utils/assets_manager.dart';
-import 'package:elite_academy/features/certificate/data/models/certificate_model.dart';
-import 'package:elite_academy/features/certificate/domain/entities/certificate_entity.dart';
+import 'package:elite_academy/core/utils/pull_to_refresh.dart';
 import 'package:elite_academy/features/certificate/domain/entities/certificate_item.dart';
 import 'package:elite_academy/features/certificate/domain/usecases/get_certificates_usecase.dart';
 
@@ -38,43 +37,45 @@ final class CertificatesError extends CertificatesState {
 
 class CertificatesCubit extends Cubit<CertificatesState> {
   CertificatesCubit({required GetCertificatesUseCase getCertificatesUseCase})
-      : _getCertificatesUseCase = getCertificatesUseCase,
-        super(const CertificatesLoading());
+    : _getCertificatesUseCase = getCertificatesUseCase,
+      super(const CertificatesLoading());
 
   final GetCertificatesUseCase _getCertificatesUseCase;
+  bool _refreshing = false;
 
   Future<void> load() async {
     emit(const CertificatesLoading());
+    await _fetchCertificates(silent: false);
+  }
 
-    final result = await _getCertificatesUseCase();
-
-    result.fold(
-      onFailure: (failure) => emit(CertificatesError(failure: failure)),
-      onSuccess: (certificates) {
-        final items = certificates.map(_mapToItem).toList();
-        emit(CertificatesLoaded(items: items));
-      },
+  Future<void> refresh() {
+    return runPullToRefresh(
+      screen: 'Certificates',
+      isBusy: () => _refreshing,
+      setBusy: (busy) => _refreshing = busy,
+      action: () => _fetchCertificates(silent: true),
     );
   }
 
-  CertificateItem _mapToItem(CertificateEntity entity) {
-    if (entity is CertificateModel) {
-      return entity.toItem();
-    }
-    final date =
-        '${entity.issuedAt.year}-${entity.issuedAt.month.toString().padLeft(2, '0')}-${entity.issuedAt.day.toString().padLeft(2, '0')}';
-    return CertificateItem(
-      id: entity.id,
-      titleKey: entity.courseTitle ?? entity.certificateNumber,
-      dateKey: date,
-      thumbnailAsset: entity.courseThumbnailUrl?.trim() ?? '',
-      certificateAsset: entity.pdfUrl ?? AssetsManager.certificateImage,
-      rating: entity.ratingAvg > 0 ? entity.ratingAvg : 5.0,
-      maxRating: 5.0,
-      lecturesCount: entity.lecturesCount,
-      hoursCount: entity.hoursCount,
-      pdfUrl: entity.pdfUrl,
-      grade: entity.grade,
+  Future<bool> _fetchCertificates({required bool silent}) async {
+    final result = await _getCertificatesUseCase();
+    return result.fold(
+      onFailure: (failure) {
+        if (silent) {
+          debugPrint('[PullToRefresh][Certificates] failed: $failure');
+          return false;
+        }
+        emit(CertificatesError(failure: failure));
+        return false;
+      },
+      onSuccess: (certificates) {
+        emit(
+          CertificatesLoaded(
+            items: certificates.map(CertificateItem.fromEntity).toList(),
+          ),
+        );
+        return true;
+      },
     );
   }
 }

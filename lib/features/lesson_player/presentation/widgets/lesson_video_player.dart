@@ -12,10 +12,12 @@ import 'package:elite_academy/core/network/token_storage.dart';
 import 'package:elite_academy/core/security/screen_protection_service.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
+import 'package:elite_academy/core/utils/app_orientation.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_icon.dart';
 import 'package:elite_academy/core/widgets/app_remote_image.dart';
+import 'package:elite_academy/core/widgets/video_poster_image.dart';
 import 'package:elite_academy/features/lesson_player/domain/entities/lesson_playback_source.dart';
 import 'package:elite_academy/features/lesson_player/domain/lesson_playback_resolver.dart';
 import 'package:elite_academy/features/lesson_player/presentation/widgets/bunny_stream_embed_player.dart';
@@ -75,8 +77,21 @@ class LessonVideoPlayer extends StatefulWidget {
   State<LessonVideoPlayer> createState() => _LessonVideoPlayerState();
 }
 
+mixin _SafeRebuild<T extends StatefulWidget> on State<T> {
+  bool _rebuildQueued = false;
+
+  void _rebuildAfterFrame() {
+    if (!mounted || _rebuildQueued) return;
+    _rebuildQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _rebuildQueued = false;
+      if (mounted) setState(() {});
+    });
+  }
+}
+
 class _LessonVideoPlayerState extends State<LessonVideoPlayer>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, _SafeRebuild {
   final GlobalKey<BunnyStreamEmbedPlayerState> _bunnyKey =
       GlobalKey<BunnyStreamEmbedPlayerState>();
 
@@ -85,6 +100,7 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer>
   bool _initialized = false;
   bool _initializing = false;
   bool _initFailed = false;
+  bool _hasStartedPlayback = false;
   bool _missingUrl = false;
   bool _seeking = false;
   bool _fullscreenOpen = false;
@@ -115,6 +131,9 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer>
     _lastCaptureBlockGeneration =
         ScreenProtectionService.instance.captureBlockGeneration;
     ScreenProtectionService.instance.addListener(_onScreenProtectionChanged);
+    if (widget.isPlaying) {
+      _hasStartedPlayback = true;
+    }
     _bootstrapPlayback();
   }
 
@@ -164,8 +183,13 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer>
     final newSource = _resolveSource(widget);
     if (_sourceKey(oldSource) != _sourceKey(newSource)) {
       _disposeDirectController();
+      _hasStartedPlayback = widget.isPlaying;
       _bootstrapPlayback();
       return;
+    }
+
+    if (widget.isPlaying) {
+      _hasStartedPlayback = true;
     }
 
     if (oldWidget.isPlaying != widget.isPlaying) {
@@ -299,6 +323,10 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer>
       _missingUrl = false;
     });
 
+    debugPrint('[VideoDebug] rawUrl=$resolved');
+    debugPrint('[VideoDebug] provider=direct');
+    debugPrint('[VideoDebug] playerType=video_player');
+    debugPrint('[VideoDebug] loading');
     debugPrint('[LessonVideo] initializing networkUrl=$resolved');
 
     final headers = _videoHttpHeaders(resolved);
@@ -335,6 +363,8 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer>
         _initFailed = false;
       });
 
+      debugPrint('[VideoDebug] loaded');
+      debugPrint('[VideoDebug] play');
       debugPrint(
         '[LessonVideo] ready duration=${duration.inMilliseconds}ms '
         'size=${controller.value.size}',
@@ -344,6 +374,7 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer>
         await controller.play();
       }
     } catch (error, stack) {
+      debugPrint('[VideoDebug] error=$error');
       debugPrint('[LessonVideo] initialize failed: $error\n$stack');
       await controller.dispose();
       if (!mounted || token != _initToken) return;
@@ -388,7 +419,7 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer>
     final progress = (position.inMilliseconds / duration.inMilliseconds)
         .clamp(0.0, 1.0);
 
-    if (mounted) setState(() {});
+    _rebuildAfterFrame();
 
     widget.onPlaybackProgress?.call(
       currentTimeSeconds: position.inMilliseconds / 1000.0,
@@ -606,10 +637,7 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer>
   }
 
   Future<void> _restorePortraitUi() async {
-    await SystemChrome.setPreferredOrientations(const [
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-    ]);
+    await AppOrientation.applyFromPlatformView();
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
 
@@ -745,6 +773,16 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer>
                 height: double.infinity,
                 titleHint: widget.titleHint,
                 fallbackSeed: widget.titleHint,
+                placeholder: AssetsManager.videoThum,
+              ),
+            if (!_hasStartedPlayback && !_initFailed && !_fullscreenOpen)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: VideoPosterImage(
+                    src: widget.thumbnailAsset,
+                    titleHint: widget.titleHint,
+                  ),
+                ),
               ),
             if (_initializing)
               const Center(
@@ -1331,7 +1369,8 @@ class _LessonVideoFullscreenPage extends StatefulWidget {
       _LessonVideoFullscreenPageState();
 }
 
-class _LessonVideoFullscreenPageState extends State<_LessonVideoFullscreenPage> {
+class _LessonVideoFullscreenPageState extends State<_LessonVideoFullscreenPage>
+    with _SafeRebuild {
   bool _showControls = true;
   Timer? _hideTimer;
 
@@ -1352,7 +1391,8 @@ class _LessonVideoFullscreenPageState extends State<_LessonVideoFullscreenPage> 
         _scheduleHide();
       } else {
         _cancelHide();
-        setState(() => _showControls = true);
+        _showControls = true;
+        _rebuildAfterFrame();
       }
     }
   }
@@ -1365,7 +1405,7 @@ class _LessonVideoFullscreenPageState extends State<_LessonVideoFullscreenPage> 
   }
 
   void _onTick() {
-    if (mounted) setState(() {});
+    _rebuildAfterFrame();
   }
 
   void _cancelHide() {

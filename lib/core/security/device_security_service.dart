@@ -80,9 +80,12 @@ class DeviceSecurityService {
     }
 
     debugPrint(
-      '[DeviceSecurity] channel unavailable after retries: $lastError — '
-      'allowing start (physical-device fail-open)',
+      '[DeviceSecurity] channel unavailable after retries: $lastError',
     );
+    if (kReleaseMode && lastError is! MissingPluginException) {
+      _markResult(isEmulator: true, isSimulator: true);
+      return;
+    }
     _markResult(isEmulator: false, isSimulator: false);
   }
 

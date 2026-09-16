@@ -60,6 +60,9 @@ class LessonPlayerData {
     required this.questions,
     this.videoUrl,
     this.playback = const LessonPlaybackSource(),
+    this.locked = false,
+    this.quizId,
+    this.assignmentId,
   });
 
   final int lessonNumber;
@@ -79,6 +82,10 @@ class LessonPlayerData {
   /// Preferred playback descriptor (Bunny embed vs direct URL).
   final LessonPlaybackSource playback;
 
+  final bool locked;
+  final String? quizId;
+  final String? assignmentId;
+
   LessonPlayerData copyWith({
     int? lessonNumber,
     String? durationLabelKey,
@@ -92,6 +99,11 @@ class LessonPlayerData {
     List<LessonQuestion>? questions,
     String? videoUrl,
     LessonPlaybackSource? playback,
+    bool? locked,
+    String? quizId,
+    String? assignmentId,
+    bool clearQuizId = false,
+    bool clearAssignmentId = false,
   }) {
     return LessonPlayerData(
       lessonNumber: lessonNumber ?? this.lessonNumber,
@@ -106,6 +118,10 @@ class LessonPlayerData {
       questions: questions ?? this.questions,
       videoUrl: videoUrl ?? this.videoUrl,
       playback: playback ?? this.playback,
+      locked: locked ?? this.locked,
+      quizId: clearQuizId ? null : (quizId ?? this.quizId),
+      assignmentId:
+          clearAssignmentId ? null : (assignmentId ?? this.assignmentId),
     );
   }
 }

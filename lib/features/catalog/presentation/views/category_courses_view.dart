@@ -8,11 +8,13 @@ import 'package:elite_academy/core/error/failures.dart';
 import 'package:elite_academy/core/network/token_storage.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
 import 'package:elite_academy/features/catalog/domain/usecases/get_courses_usecase.dart';
 import 'package:elite_academy/features/catalog/presentation/cubits/category_courses_cubit.dart';
 import 'package:elite_academy/features/catalog/presentation/cubits/category_courses_state.dart';
+import 'package:elite_academy/features/catalog/presentation/widgets/catalog_courses_empty_state.dart';
 import 'package:elite_academy/features/favorites/domain/usecases/add_favorite_usecase.dart';
 import 'package:elite_academy/features/favorites/domain/usecases/get_favorites_usecase.dart';
 import 'package:elite_academy/features/favorites/domain/usecases/remove_favorite_usecase.dart';
@@ -113,25 +115,34 @@ class _CategoryCoursesBody extends StatelessWidget {
                         bottom: AppSizes.h24,
                       ),
                     ),
-                  CategoryCoursesStatus.error => Center(
-                      child: TextButton.icon(
-                        onPressed: cubit.load,
-                        icon: const Icon(Icons.refresh),
-                        label: Text(
-                          failureMessage(
-                            state.failure ??
-                                const UnknownFailure(message: 'error_unknown'),
+                  CategoryCoursesStatus.error => AppPullRefresh.fill(
+                      onRefresh: cubit.refresh,
+                      child: Center(
+                        child: TextButton.icon(
+                          onPressed: cubit.load,
+                          icon: const Icon(Icons.refresh),
+                          label: Text(
+                            failureMessage(
+                              state.failure ??
+                                  const UnknownFailure(message: 'error_unknown'),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  CategoryCoursesStatus.empty => Center(
-                      child: Text(
-                        context.tr('error_not_found'),
-                        style: StylesManager.subtitleRegular(_resultsGold),
-                      ),
+                  CategoryCoursesStatus.empty => AppPullRefresh.fill(
+                      onRefresh: cubit.refresh,
+                      child: const CatalogCoursesEmptyState(),
                     ),
-                  CategoryCoursesStatus.loaded => CourseCardsGrid(
+                  CategoryCoursesStatus.loaded =>
+                    state.filteredCourses.isEmpty
+                        ? AppPullRefresh.fill(
+                            onRefresh: cubit.refresh,
+                            child: const CatalogCoursesEmptyState(),
+                          )
+                        : AppPullRefresh(
+                      onRefresh: cubit.refresh,
+                      child: CourseCardsGrid(
                       courses: state.filteredCourses,
                       shrinkWrap: false,
                       physics: const AlwaysScrollableScrollPhysics(),
@@ -147,6 +158,7 @@ class _CategoryCoursesBody extends StatelessWidget {
                           onAuthenticated: () => cubit.toggleFavorite(course),
                         );
                       },
+                    ),
                     ),
                 },
               ),

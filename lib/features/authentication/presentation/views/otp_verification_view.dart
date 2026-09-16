@@ -1,7 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:elite_academy/core/error/failure_message.dart';
+import 'package:elite_academy/core/widgets/app_error_sheet.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/navigation/app_routes.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -10,6 +10,9 @@ import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_icon.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/core/widgets/secondary_button.dart';
+import 'package:elite_academy/features/authentication/domain/entities/auth_session_entity.dart';
+import 'package:elite_academy/core/network/token_storage.dart';
+import 'package:elite_academy/features/authentication/domain/usecases/login_usecase.dart';
 import 'package:elite_academy/features/authentication/domain/usecases/resend_otp_usecase.dart';
 import 'package:elite_academy/features/authentication/domain/usecases/verify_otp_usecase.dart';
 import 'package:elite_academy/features/authentication/presentation/cubits/auth_form_states.dart';
@@ -23,10 +26,7 @@ import 'package:elite_academy/features/authentication/presentation/widgets/email
 import 'package:elite_academy/features/authentication/presentation/widgets/otp_input.dart';
 
 class OtpVerificationView extends StatelessWidget {
-  const OtpVerificationView({
-    super.key,
-    required this.args,
-  });
+  const OtpVerificationView({super.key, required this.args});
 
   final OtpVerificationArgs args;
 
@@ -38,6 +38,9 @@ class OtpVerificationView extends StatelessWidget {
         flow: args.flow,
         verifyOtpUseCase: context.read<VerifyOtpUseCase>(),
         resendOtpUseCase: context.read<ResendOtpUseCase>(),
+        loginUseCase: context.read<LoginUseCase>(),
+        tokenStorage: context.read<TokenStorage>(),
+        password: args.password,
       ),
       child: _OtpBody(asGate: args.asGate),
     );
@@ -58,14 +61,8 @@ class _OtpBody extends StatelessWidget {
       listenWhen: (prev, next) =>
           prev.status != next.status && next.status == AuthStatus.error,
       listener: (context, state) {
-        final message = state.failure == null
-            ? null
-            : failureMessage(state.failure!);
-        if (message == null) return;
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
+        if (state.failure == null) return;
+        showFailurePopup(context, state.failure!);
       },
       child: AuthScaffold(
         appBarTitle: 'verify_email_title'.tr(),
@@ -84,10 +81,9 @@ class _OtpBody extends StatelessWidget {
             Text(
               'otp_instruction'.tr(),
               textAlign: TextAlign.center,
-              style: StylesManager.subtitleRegular(colors.onSurface).copyWith(
-                fontSize: AppSizes.sp14,
-                height: 1.5,
-              ),
+              style: StylesManager.subtitleRegular(
+                colors.onSurface,
+              ).copyWith(fontSize: AppSizes.sp14, height: 1.5),
             ),
             SizedBox(height: AppSizes.h16),
             BlocBuilder<OtpCubit, OtpState>(
@@ -103,10 +99,9 @@ class _OtpBody extends StatelessWidget {
             Text(
               'enter_code_label'.tr(),
               textAlign: TextAlign.center,
-              style: StylesManager.subtitleRegular(colors.onSurface).copyWith(
-                fontWeight: FontWeight.w700,
-                fontSize: AppSizes.sp15,
-              ),
+              style: StylesManager.subtitleRegular(
+                colors.onSurface,
+              ).copyWith(fontWeight: FontWeight.w700, fontSize: AppSizes.sp15),
             ),
             SizedBox(height: AppSizes.h14),
             OtpInput(
@@ -127,8 +122,15 @@ class _OtpBody extends StatelessWidget {
                     if (!context.mounted || !ok) return;
                     final current = context.read<OtpCubit>().state;
                     if (current.flow == OtpFlow.register) {
-                      await context.read<SessionCubit>().applyAuthenticatedUser(
-                            current.user,
+                      final token = context.read<TokenStorage>().token ?? '';
+                      if (token.isEmpty ||
+                          context.read<TokenStorage>().isGuest) {
+                        return;
+                      }
+                      await context
+                          .read<SessionCubit>()
+                          .applyAuthenticatedSession(
+                            AuthSessionEntity(token: token, user: current.user),
                           );
                       if (!context.mounted) return;
                       if (asGate) {
@@ -180,26 +182,29 @@ class _OtpBody extends StatelessWidget {
                         SizedBox(width: AppSizes.p4),
                         Text(
                           '${state.secondsRemaining}s',
-                          style: StylesManager.subtitleRegular(colors.subtitle)
-                              .copyWith(fontSize: AppSizes.sp12),
+                          style: StylesManager.subtitleRegular(
+                            colors.subtitle,
+                          ).copyWith(fontSize: AppSizes.sp12),
                         ),
                       ],
                       SizedBox(width: AppSizes.p8),
                       Flexible(
                         child: Text.rich(
                           TextSpan(
-                            style:
-                                StylesManager.subtitleRegular(colors.onSurface),
+                            style: StylesManager.subtitleRegular(
+                              colors.onSurface,
+                            ),
                             children: [
                               TextSpan(text: '${'otp_not_received'.tr()} '),
                               TextSpan(
                                 text: 'otp_resend'.tr(),
-                                style: StylesManager.subtitleRegular(
-                                        colors.onSurface)
-                                    .copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  decoration: TextDecoration.underline,
-                                ),
+                                style:
+                                    StylesManager.subtitleRegular(
+                                      colors.onSurface,
+                                    ).copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      decoration: TextDecoration.underline,
+                                    ),
                               ),
                             ],
                           ),

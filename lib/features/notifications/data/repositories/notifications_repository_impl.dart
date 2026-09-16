@@ -1,24 +1,34 @@
 import 'package:elite_academy/core/error/failures.dart';
 import 'package:elite_academy/core/error/result.dart';
 import 'package:elite_academy/core/network/api_client.dart';
+import 'package:elite_academy/features/chat/data/datasources/chat_socket_data_source.dart';
 import 'package:elite_academy/features/notifications/data/datasources/notifications_remote_data_source.dart';
 import 'package:elite_academy/features/notifications/domain/entities/notification_item.dart';
 import 'package:elite_academy/features/notifications/domain/repositories/notifications_repository.dart';
 
 class NotificationsRepositoryImpl implements NotificationsRepository {
-  NotificationsRepositoryImpl({required NotificationsRemoteDataSource remote})
-      : _remote = remote;
+  NotificationsRepositoryImpl({
+    required NotificationsRemoteDataSource remote,
+    required ChatSocketDataSource socket,
+  })  : _remote = remote,
+        _socket = socket;
 
   final NotificationsRemoteDataSource _remote;
+  final ChatSocketDataSource _socket;
 
   @override
-  Future<Result<List<NotificationItem>>> getNotifications({
+  Future<Result<NotificationsPage>> getNotifications({
     int page = 1,
     int limit = 50,
   }) async {
     try {
+      final result = await _remote.getNotifications(page: page, limit: limit);
       return Success(
-        await _remote.getNotifications(page: page, limit: limit),
+        NotificationsPage(
+          items: result.items,
+          hasMore: result.hasMore,
+          page: result.page,
+        ),
       );
     } on ApiException catch (e) {
       return Err(e.failure);
@@ -61,4 +71,7 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
       return Err(UnknownFailure(message: e.toString()));
     }
   }
+
+  @override
+  Stream<NotificationItem> get notificationNew => _socket.notificationNew;
 }

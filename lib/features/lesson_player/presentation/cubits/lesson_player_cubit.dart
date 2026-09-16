@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/error/failures.dart';
+import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/features/learning/domain/usecases/create_lesson_note_usecase.dart';
 import 'package:elite_academy/features/learning/domain/usecases/create_lesson_question_usecase.dart';
 import 'package:elite_academy/features/learning/domain/usecases/get_lesson_notes_usecase.dart';
@@ -232,6 +233,10 @@ class LessonPlayerCubit extends Cubit<LessonPlayerUiState> {
   /// Periodic backend sync while watching (10–15s per product requirements).
   static const _persistInterval = Duration(seconds: 12);
 
+  /// Backend completion is `isCompleted` only. Treat as complete at natural
+  /// end (Bunny `ended` / progress ≈ 1), not an arbitrary 98% early mark.
+  static const _completionProgress = 0.995;
+
   /// Only POST when position advanced by at least this many seconds.
   static const _minPositionDeltaSeconds = 3;
 
@@ -455,7 +460,7 @@ class LessonPlayerCubit extends Cubit<LessonPlayerUiState> {
 
     // Completion only from genuine end / threshold — not from page open.
     final reachedComplete =
-        ended || nextProgress >= 0.98 || current.isCompleted;
+        ended || nextProgress >= _completionProgress || current.isCompleted;
     if (reachedComplete) {
       nextProgress = 1.0;
     }
@@ -543,7 +548,7 @@ class LessonPlayerCubit extends Cubit<LessonPlayerUiState> {
     final duration = current.durationSeconds;
     final position =
         duration > 0 ? (progress * duration).round() : current.positionSeconds;
-    final completed = progress >= 0.98 || current.isCompleted;
+    final completed = progress >= _completionProgress || current.isCompleted;
     _trustedPositionSeconds =
         completed && duration > 0 ? duration : position;
 
@@ -653,14 +658,11 @@ class LessonPlayerCubit extends Cubit<LessonPlayerUiState> {
             ? _trustedPositionSeconds
             : current.positionSeconds);
 
-    // Never overwrite a saved resume point with 0 from a bad tick.
-    if (!completed &&
-        position <= 0 &&
-        _backendResumeSeconds > 0 &&
-        !_userScrubbed) {
+    // Never POST 0 — pre-seek ticks and accidental scrubs must not reset.
+    if (!completed && position <= 0) {
       debugPrint(
-        '[Progress] SKIP reason=$reason — refuse to POST 0 over '
-        'backend saved $_backendResumeSeconds',
+        '[Progress] SKIP reason=$reason — refuse to POST 0 '
+        '(backend saved $_backendResumeSeconds)',
       );
       return;
     }
@@ -936,7 +938,7 @@ class LessonPlayerCubit extends Cubit<LessonPlayerUiState> {
     progress: 0,
     positionLabel: '0:00',
     durationTotalLabel: '0:00',
-    thumbnailAsset: '',
+    thumbnailAsset: AssetsManager.videoThum,
     aboutKey: '',
     attachments: [],
     notes: [],

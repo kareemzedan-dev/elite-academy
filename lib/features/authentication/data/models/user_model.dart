@@ -17,6 +17,21 @@ class UserModel extends UserEntity {
     super.referralCode,
   });
 
+  /// Parses `user` from login/OTP/`/me` payloads. Returns null when no
+  /// identity fields are present so SessionCubit can hydrate via `/auth/me`.
+  static UserModel? tryParse(Map<String, dynamic> data) {
+    final userJson = data['user'];
+    if (userJson is Map) {
+      return UserModel.fromJson(Map<String, dynamic>.from(userJson));
+    }
+    final hasIdentity = data['_id'] != null ||
+        data['id'] != null ||
+        data['email'] != null ||
+        data['fullName'] != null;
+    if (!hasIdentity) return null;
+    return UserModel.fromJson(data);
+  }
+
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
       id: (json['_id'] ?? json['id'] ?? '').toString(),

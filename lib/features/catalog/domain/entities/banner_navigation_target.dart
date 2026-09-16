@@ -1,5 +1,5 @@
 /// Destination resolved from a banner's populated coupon.
-enum BannerTargetType { course, service }
+enum BannerTargetType { course, service, coursesListing }
 
 class BannerNavigationTarget {
   const BannerNavigationTarget({

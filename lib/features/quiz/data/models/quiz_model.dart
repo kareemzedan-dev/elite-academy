@@ -1,3 +1,4 @@
+import 'package:elite_academy/features/quiz/data/models/quiz_attempt_model.dart';
 import 'package:elite_academy/features/quiz/domain/entities/quiz_data.dart';
 
 class QuizQuestionModel extends QuizQuestion {
@@ -17,18 +18,10 @@ class QuizQuestionModel extends QuizQuestion {
       }
     }
 
-    final correct = json['correctChoiceIndex'] ?? json['correctIndex'];
-    final correctIndex = correct == null
-        ? -1
-        : (correct is int
-            ? correct
-            : int.tryParse(correct.toString()) ?? -1);
-
     return QuizQuestionModel(
       id: (json['_id'] ?? json['id'] ?? '').toString(),
       questionKey: (json['text'] ?? json['question'] ?? '').toString(),
       optionKeys: choices,
-      correctIndex: correctIndex,
     );
   }
 }
@@ -42,6 +35,7 @@ class QuizModel extends QuizData {
     required super.passingScorePercent,
     required super.retryNoteKey,
     required super.questions,
+    super.lastAttempt,
   });
 
   factory QuizModel.fromJson(Map<String, dynamic> json) {
@@ -70,8 +64,32 @@ class QuizModel extends QuizData {
       passingScorePercent: _asInt(json['passingScorePercent']),
       retryNoteKey: 'quiz_retry_note',
       questions: questions,
+      lastAttempt: _pickAttempt(json),
     );
   }
+}
+
+QuizAttemptModel? _pickAttempt(Map<String, dynamic> json) {
+  const keys = [
+    'lastAttempt',
+    'latestAttempt',
+    'myAttempt',
+    'attempt',
+  ];
+  for (final key in keys) {
+    final value = json[key];
+    if (value is Map) {
+      return QuizAttemptModel.fromJson(Map<String, dynamic>.from(value));
+    }
+  }
+  final list = json['attempts'];
+  if (list is List && list.isNotEmpty) {
+    final last = list.last;
+    if (last is Map) {
+      return QuizAttemptModel.fromJson(Map<String, dynamic>.from(last));
+    }
+  }
+  return null;
 }
 
 int _asInt(dynamic value) {

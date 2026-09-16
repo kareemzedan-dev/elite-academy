@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -59,15 +60,16 @@ class ContactChannelCard extends StatelessWidget {
                       channel.titleKey.tr(),
                       style: StylesManager.languageLabel(colors.onSurface)
                           .copyWith(
-                        fontSize: AppSizes.sp14,
-                        fontWeight: FontWeight.w700,
-                      ),
+                            fontSize: AppSizes.sp14,
+                            fontWeight: FontWeight.w700,
+                          ),
                     ),
                     SizedBox(height: AppSizes.h4),
                     Text(
-                      channel.subtitleKey.tr(),
-                      style: StylesManager.subtitleRegular(colors.subtitle)
-                          .copyWith(fontSize: AppSizes.sp12),
+                      context.displayText(channel.subtitleKey),
+                      style: StylesManager.subtitleRegular(
+                        colors.subtitle,
+                      ).copyWith(fontSize: AppSizes.sp12),
                     ),
                   ],
                 ),

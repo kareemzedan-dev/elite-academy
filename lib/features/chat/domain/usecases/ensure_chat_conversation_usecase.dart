@@ -7,5 +7,6 @@ class EnsureChatConversationUseCase {
 
   final ChatRepository _repository;
 
-  Future<Result<ChatConversation>> call() => _repository.ensureConversation();
+  Future<Result<ChatConversation>> call() =>
+      _repository.ensureSupportConversation();
 }

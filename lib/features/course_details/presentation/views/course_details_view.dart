@@ -16,11 +16,14 @@ import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
 import 'package:elite_academy/core/widgets/app_remote_image.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
 import 'package:elite_academy/features/catalog/domain/usecases/get_course_by_id_usecase.dart';
 import 'package:elite_academy/features/catalog/domain/usecases/get_course_reviews_usecase.dart';
+import 'package:elite_academy/features/chat/domain/entities/chat_thread_target.dart';
+import 'package:elite_academy/features/chat/presentation/chat_navigator.dart';
 import 'package:elite_academy/features/checkout/domain/entities/order_summary_data.dart';
 import 'package:elite_academy/features/checkout/presentation/views/order_summary_view.dart';
 import 'package:elite_academy/features/course_details/domain/entities/course_details_data.dart';
@@ -30,9 +33,12 @@ import 'package:elite_academy/features/course_details/presentation/widgets/cours
 import 'package:elite_academy/features/course_details/presentation/widgets/course_info_widgets.dart';
 import 'package:elite_academy/features/course_details/presentation/widgets/course_reviews_tab.dart';
 import 'package:elite_academy/features/course_details/presentation/widgets/course_segmented_tabs.dart';
+import 'package:elite_academy/features/course_home/presentation/views/course_home_view.dart';
+import 'package:elite_academy/features/profile/presentation/widgets/profile_confirm_sheet.dart';
 import 'package:elite_academy/features/favorites/domain/usecases/add_favorite_usecase.dart';
 import 'package:elite_academy/features/favorites/domain/usecases/get_favorites_usecase.dart';
 import 'package:elite_academy/features/favorites/domain/usecases/remove_favorite_usecase.dart';
+import 'package:elite_academy/features/learning/domain/usecases/get_enrollments_usecase.dart';
 
 class CourseDetailsView extends StatelessWidget {
   const CourseDetailsView({
@@ -55,6 +61,7 @@ class CourseDetailsView extends StatelessWidget {
         getFavoritesUseCase: context.read<GetFavoritesUseCase>(),
         addFavoriteUseCase: context.read<AddFavoriteUseCase>(),
         removeFavoriteUseCase: context.read<RemoveFavoriteUseCase>(),
+        getEnrollmentsUseCase: context.read<GetEnrollmentsUseCase>(),
         tokenStorage: context.read<TokenStorage>(),
         courseId: courseId ?? '',
         initialData: data,
@@ -89,8 +96,26 @@ class _CourseDetailsBody extends StatelessWidget {
                       top: AppSizes.h8,
                     ),
                     child: PrimaryButton(
-                      label: context.tr('course_details_subscribe'),
+                      label: context.tr(
+                        state.enrollment == null
+                            ? 'course_details_subscribe'
+                            : state.enrollment!.isCompleted
+                                ? 'learning_status_completed'
+                                : 'home_continue_learning',
+                      ),
                       onPressed: () {
+                        final enrollment = state.enrollment;
+                        if (enrollment != null) {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => CourseHomeView(
+                                enrollmentId: enrollment.enrollmentId,
+                                courseId: cubit.courseId,
+                              ),
+                            ),
+                          );
+                          return;
+                        }
                         debugPrint(
                           '[OrderFlow] Buy clicked → navigation only '
                           '(courseId=${cubit.courseId})',
@@ -120,7 +145,9 @@ class _CourseDetailsBody extends StatelessWidget {
             CourseDetailsStatus.loading ||
             CourseDetailsStatus.initial =>
               const CourseDetailsShimmer(),
-            CourseDetailsStatus.error => Center(
+            CourseDetailsStatus.error => AppPullRefresh.fill(
+                onRefresh: cubit.refresh,
+                child: Center(
                 child: TextButton.icon(
                   onPressed: cubit.load,
                   icon: const Icon(Icons.refresh),
@@ -130,11 +157,15 @@ class _CourseDetailsBody extends StatelessWidget {
                     ),
                   ),
                 ),
+                ),
               ),
-            CourseDetailsStatus.empty => Center(
+            CourseDetailsStatus.empty => AppPullRefresh.fill(
+                onRefresh: cubit.refresh,
+                child: Center(
                 child: Text(
                   context.tr('error_not_found'),
                   style: StylesManager.subtitleRegular(colors.subtitle),
+                ),
                 ),
               ),
             CourseDetailsStatus.loaded => _LoadedBody(
@@ -164,7 +195,10 @@ class _LoadedBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
 
-    return ListView(
+    return AppPullRefresh(
+      onRefresh: cubit.refresh,
+      child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsetsDirectional.only(
         start: AppSizes.p16,
         end: AppSizes.p16,
@@ -228,6 +262,10 @@ class _LoadedBody extends StatelessWidget {
             nameKey: data.instructorNameKey,
             titleKey: data.instructorTitleKey,
             avatarAsset: data.instructorAvatar,
+            onChat: (data.instructorId ?? '').trim().isEmpty ||
+                    (data.courseId ?? '').trim().isEmpty
+                ? null
+                : () => _openInstructorChat(context),
           ),
           SizedBox(height: AppSizes.h16),
         ] else
@@ -247,6 +285,55 @@ class _LoadedBody extends StatelessWidget {
           CourseDetailsTab.reviews => CourseReviewsTab(data: data),
         },
       ],
+    ),
+    );
+  }
+
+  void _openInstructorChat(BuildContext context) {
+    if (state.enrollment == null) {
+      ProfileConfirmSheet.show<void>(
+        context,
+        sheet: ProfileConfirmSheet(
+          illustrationAsset: AssetsManager.chatEmptyIllustration,
+          titleKey: 'chat_instructor_gated_title',
+          subtitleKey: 'chat_instructor_gated_body',
+          primaryLabelKey: 'chat_instructor_gated_cta',
+          secondaryLabelKey: 'chat_instructor_gated_back',
+          onPrimary: () {
+            Navigator.of(context).pop();
+            AuthRequiredAction.run(
+              context,
+              reason: AuthPromptReason.enroll,
+              onAuthenticated: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => OrderSummaryView(
+                      data: OrderSummaryData.fromCourse(
+                        data,
+                        courseId: cubit.courseId,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+          onSecondary: () => Navigator.of(context).pop(),
+        ),
+      );
+      return;
+    }
+
+    ChatNavigator.openThread(
+      context,
+      target: ChatThreadTarget(
+        type: ChatConversationType.instructor,
+        instructorId: data.instructorId,
+        courseId: data.courseId,
+        title: data.instructorNameKey,
+        subtitle: data.titleKey,
+        avatarUrl: data.instructorAvatar,
+      ),
     );
   }
 }
@@ -298,11 +385,18 @@ class _CourseHeroImage extends StatelessWidget {
                   ),
                   SizedBox(width: AppSizes.p8),
                   _CircleAction(
-                    asset: AssetsManager.heartIcon,
-                    color: isFavorite
-                        ? ColorsManager.error
-                        : const Color(0xFF898A8A),
                     onTap: onFavorite,
+                    child: isFavorite
+                        ? Icon(
+                            Icons.favorite_rounded,
+                            size: AppSizes.iconField,
+                            color: ColorsManager.error,
+                          )
+                        : AppAssetIcon(
+                            AssetsManager.heartIcon,
+                            size: AppSizes.iconField,
+                            color: const Color(0xFF898A8A),
+                          ),
                   ),
                 ],
               ),
@@ -316,13 +410,15 @@ class _CourseHeroImage extends StatelessWidget {
 
 class _CircleAction extends StatelessWidget {
   const _CircleAction({
-    required this.asset,
     required this.onTap,
+    this.asset,
+    this.child,
     this.color,
-  });
+  }) : assert(asset != null || child != null);
 
-  final String asset;
   final VoidCallback onTap;
+  final String? asset;
+  final Widget? child;
   final Color? color;
 
   @override
@@ -337,11 +433,12 @@ class _CircleAction extends StatelessWidget {
           width: AppSizes.w(34),
           height: AppSizes.w(34),
           child: Center(
-            child: AppAssetIcon(
-              asset,
-              size: AppSizes.iconField,
-              color: color ?? const Color(0xFF898A8A),
-            ),
+            child: child ??
+                AppAssetIcon(
+                  asset!,
+                  size: AppSizes.iconField,
+                  color: color ?? const Color(0xFF898A8A),
+                ),
           ),
         ),
       ),

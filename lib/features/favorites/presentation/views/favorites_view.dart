@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/error/failure_message.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
 import 'package:elite_academy/features/favorites/domain/usecases/get_favorites_usecase.dart';
@@ -55,14 +56,20 @@ class _FavoritesBody extends StatelessWidget {
                   physics: AlwaysScrollableScrollPhysics(),
                 ),
               ),
-            FavoritesError(:final failure) => Center(
+            FavoritesError(:final failure) => AppPullRefresh.fill(
+                onRefresh: cubit.refresh,
+                child: Center(
                 child: TextButton.icon(
                   onPressed: cubit.load,
                   icon: const Icon(Icons.refresh),
                   label: Text(failureMessage(failure)),
                 ),
+                ),
               ),
-            FavoritesEmpty() => const FavoritesEmptyState(),
+            FavoritesEmpty() => AppPullRefresh.fill(
+                onRefresh: cubit.refresh,
+                child: const FavoritesEmptyState(),
+              ),
             FavoritesLoaded() => Column(
                 children: [
                   Padding(
@@ -90,8 +97,13 @@ class _FavoritesBody extends StatelessWidget {
                                 .toList();
 
                         return state.isEmpty
-                            ? const FavoritesEmptyState()
-                            : CourseCardsGrid(
+                            ? AppPullRefresh.fill(
+                                onRefresh: cubit.refresh,
+                                child: const FavoritesEmptyState(),
+                              )
+                            : AppPullRefresh(
+                                onRefresh: cubit.refresh,
+                                child: CourseCardsGrid(
                                 courses: courses,
                                 shrinkWrap: false,
                                 physics:
@@ -103,6 +115,7 @@ class _FavoritesBody extends StatelessWidget {
                                   bottom: AppSizes.h24,
                                 ),
                                 onFavoriteTap: cubit.toggleFavorite,
+                              ),
                               );
                       },
                     ),

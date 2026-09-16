@@ -1,13 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:elite_academy/core/navigation/app_routes.dart';
+import 'package:elite_academy/core/auth/auth_session_cleanup.dart';
 import 'package:elite_academy/core/network/token_storage.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
-import 'package:elite_academy/features/authentication/presentation/cubits/session_cubit.dart';
 import 'package:elite_academy/features/authentication/presentation/widgets/app_password_field.dart';
 import 'package:elite_academy/features/profile/domain/usecases/delete_account_usecase.dart';
 import 'package:elite_academy/features/profile/presentation/cubits/delete_account_cubit.dart';
@@ -53,12 +52,9 @@ class DeleteAccountSheet extends StatelessWidget {
             onSecondary: () async {
               final ok = await cubit.submit();
               if (!context.mounted || !ok) return;
-              context.read<SessionCubit>().clear();
+              final cleanup = context.read<AuthSessionCleanup>();
               Navigator.of(context).pop();
-              Navigator.of(context).pushNamedAndRemoveUntil(
-                AppRoutes.login,
-                (_) => false,
-              );
+              await cleanup.signOut();
             },
             child: AppPasswordField(
               controller: cubit.passwordController,

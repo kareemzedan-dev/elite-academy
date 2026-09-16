@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/error/failures.dart';
+import 'package:elite_academy/core/utils/pull_to_refresh.dart';
 import 'package:elite_academy/features/catalog/domain/entities/course_entity.dart';
 import 'package:elite_academy/features/catalog/domain/usecases/get_courses_usecase.dart';
 import 'package:elite_academy/features/home/domain/entities/course_card_data.dart';
@@ -65,12 +66,30 @@ class SearchCubit extends Cubit<SearchState> {
 
   final GetCoursesUseCase _getCoursesUseCase;
   late final TextEditingController controller;
+  bool _refreshing = false;
 
   Future<void> load() async {
     emit(state.copyWith(status: SearchStatus.loading, clearFailure: true));
+    await _fetchCourses(silent: false);
+  }
+
+  Future<void> refresh() {
+    return runPullToRefresh(
+      screen: 'Search',
+      isBusy: () => _refreshing,
+      setBusy: (busy) => _refreshing = busy,
+      action: () => _fetchCourses(silent: true),
+    );
+  }
+
+  Future<bool> _fetchCourses({required bool silent}) async {
     final result = await _getCoursesUseCase(section: 'all');
-    result.fold(
+    return result.fold(
       onFailure: (failure) {
+        if (silent) {
+          debugPrint('[PullToRefresh][Search] failed: $failure');
+          return false;
+        }
         emit(
           state.copyWith(
             status: SearchStatus.error,
@@ -78,6 +97,7 @@ class SearchCubit extends Cubit<SearchState> {
             allCourses: const [],
           ),
         );
+        return false;
       },
       onSuccess: (items) {
         emit(
@@ -87,6 +107,7 @@ class SearchCubit extends Cubit<SearchState> {
             clearFailure: true,
           ),
         );
+        return true;
       },
     );
   }

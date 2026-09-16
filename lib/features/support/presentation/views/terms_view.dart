@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/error/failure_message.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
 import 'package:elite_academy/features/support/domain/usecases/get_static_page_usecase.dart';
 import 'package:elite_academy/features/support/presentation/cubits/static_page_cubit.dart';
@@ -54,23 +55,25 @@ class StaticLegalPageBody extends StatelessWidget {
         }
         if (state.hasError) {
           return Scaffold(
-            body: Center(
-              child: Padding(
-                padding: EdgeInsets.all(AppSizes.p24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      failureMessage(state.failure!),
-                      textAlign: TextAlign.center,
-                    ),
-                    SizedBox(height: AppSizes.h12),
-                    TextButton(
-                      onPressed: () =>
-                          context.read<StaticPageCubit>().load(),
-                      child: const Text('Retry'),
-                    ),
-                  ],
+            body: AppPullRefresh.fill(
+              onRefresh: context.read<StaticPageCubit>().refresh,
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.all(AppSizes.p24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        failureMessage(state.failure!),
+                        textAlign: TextAlign.center,
+                      ),
+                      SizedBox(height: AppSizes.h12),
+                      TextButton(
+                        onPressed: () => context.read<StaticPageCubit>().load(),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -83,6 +86,7 @@ class StaticLegalPageBody extends StatelessWidget {
           bannerAsset: bannerAsset,
           introKey: introKey,
           content: state.page?.content ?? '',
+          onRefresh: context.read<StaticPageCubit>().refresh,
         );
       },
     );

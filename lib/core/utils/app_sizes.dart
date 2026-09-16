@@ -6,19 +6,24 @@ class AppSizes {
   static late MediaQueryData _mediaQuery;
   static late double screenWidth;
   static late double screenHeight;
+  static late double shortestSide;
   static late double scaleFactor;
 
   static void init(BuildContext context) {
     _mediaQuery = MediaQuery.of(context);
     screenWidth = _mediaQuery.size.width;
     screenHeight = _mediaQuery.size.height;
+    shortestSide = _mediaQuery.size.shortestSide;
 
-    if (screenWidth < 600) {
+    // Phones: same 390-based scale as before (portrait-only).
+    // Tablets: scale from shortest side so landscape does not inflate like a
+    // stretched phone.
+    if (shortestSide < 600) {
       scaleFactor = screenWidth / 390;
-    } else if (screenWidth < 1100) {
-      scaleFactor = screenWidth / 700;
+    } else if (shortestSide < 1100) {
+      scaleFactor = (shortestSide / 768).clamp(1.0, 1.2);
     } else {
-      scaleFactor = screenWidth / 1440;
+      scaleFactor = (shortestSide / 1024).clamp(1.0, 1.25);
     }
   }
 
@@ -116,9 +121,27 @@ class AppSizes {
   /// Feature illustrations on auth screens (OTP header, new password).
   static double get iconFeature => sp(40);
 
-  static bool get isMobile => screenWidth < 600;
-  static bool get isTablet => screenWidth >= 600 && screenWidth < 1100;
-  static bool get isDesktop => screenWidth >= 1100;
+  static bool get isMobile => shortestSide < 600;
+  static bool get isTablet => shortestSide >= 600 && shortestSide < 1100;
+  static bool get isDesktop => shortestSide >= 1100;
+  static bool get isLandscape => screenWidth > screenHeight;
 
-  static double get maxContentWidth => isTablet || isDesktop ? 480 : double.infinity;
+  /// Phone: full width. Tablet: readable column that still uses extra space.
+  static double get maxContentWidth {
+    if (isMobile) return double.infinity;
+    if (isLandscape) return 840;
+    return 720;
+  }
+
+  static int get courseGridCrossAxisCount {
+    if (isMobile) return 2;
+    if (isLandscape) return 4;
+    return 3;
+  }
+
+  static int get categoryGridCrossAxisCount {
+    if (isMobile) return 3;
+    if (isLandscape) return 5;
+    return 4;
+  }
 }

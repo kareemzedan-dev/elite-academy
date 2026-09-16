@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:elite_academy/core/error/api_message_localizer.dart';
 import 'package:elite_academy/core/error/failures.dart';
 
 /// Parses structured backend errors into [Failure]s.
@@ -32,58 +33,126 @@ class ApiErrorParser {
     required dynamic data,
   }) {
     final map = _asMap(data);
-    final message = (map?['message'] as String?)?.trim();
-    final errors = _parseFieldErrors(map?['errors']);
+    final code = _firstNonEmpty([
+      map?['code']?.toString(),
+      map?['errorCode']?.toString(),
+      map?['error_code']?.toString(),
+    ]);
+    final errors = _parseFieldErrors(map?['errors'] ?? map?['fieldErrors']);
+    final extracted = _extractMessage(data, map);
+    final resolved = _toStoredMessage(
+      raw: extracted,
+      code: code,
+      fallback: null,
+    );
 
     if (errors.isNotEmpty) {
+      final localizedFields = <String, String>{};
+      for (final entry in errors.entries) {
+        localizedFields[entry.key] =
+            toErrorLocKey(entry.value) ?? entry.value;
+      }
       return ValidationFailure(
-        message: (message == null || message.isEmpty)
-            ? 'error_validation'
-            : message,
-        fieldErrors: errors,
+        message: resolved ?? 'error_validation',
+        fieldErrors: localizedFields,
         statusCode: statusCode ?? 400,
       );
     }
 
-    final resolvedMessage =
-        (message == null || message.isEmpty) ? null : message;
-
     switch (statusCode) {
       case 400:
         return ValidationFailure(
-          message: resolvedMessage ?? 'error_validation',
+          message: resolved ?? 'error_validation',
           fieldErrors: const {},
           statusCode: 400,
         );
       case 401:
         return UnauthorizedFailure(
-          message: resolvedMessage ?? 'error_unauthorized',
+          message: resolved ?? 'error_unauthorized',
         );
       case 403:
         return ForbiddenFailure(
-          message: resolvedMessage ?? 'error_forbidden',
+          message: resolved ?? 'error_forbidden',
         );
       case 404:
         return NotFoundFailure(
-          message: resolvedMessage ?? 'error_not_found',
+          message: resolved ?? 'error_not_found',
         );
       case 409:
         return ConflictFailure(
-          message: resolvedMessage ?? 'error_conflict',
+          message: resolved ?? 'error_conflict',
           statusCode: 409,
+        );
+      case 429:
+        return UnknownFailure(
+          message: resolved ?? 'error_rate_limit',
+          statusCode: 429,
         );
       default:
         if (statusCode != null && statusCode >= 500) {
           return ServerFailure(
-            message: resolvedMessage ?? 'error_server',
+            message: resolved ?? 'error_server',
             statusCode: statusCode,
           );
         }
         return UnknownFailure(
-          message: resolvedMessage ?? 'error_unknown',
+          message: resolved ?? 'error_unknown',
           statusCode: statusCode,
         );
     }
+  }
+
+  static String? _toStoredMessage({
+    required String? raw,
+    required String? code,
+    required String? fallback,
+  }) {
+    return toErrorLocKey(code) ??
+        toErrorLocKey(raw) ??
+        (raw != null && raw.trim().isNotEmpty ? raw.trim() : fallback);
+  }
+
+  static String? _extractMessage(dynamic data, Map<String, dynamic>? map) {
+    if (data is String && data.trim().isNotEmpty) return data.trim();
+    if (map == null) return null;
+
+    final nested = _asMap(map['data']) ?? _asMap(map['error']);
+    final candidates = <dynamic>[
+      map['message'],
+      map['errorMessage'],
+      map['msg'],
+      map['error'],
+      nested?['message'],
+      nested?['errorMessage'],
+    ];
+    for (final candidate in candidates) {
+      final text = _stringifyMessage(candidate);
+      if (text != null) return text;
+    }
+    return null;
+  }
+
+  static String? _stringifyMessage(dynamic value) {
+    if (value == null) return null;
+    if (value is String) {
+      final trimmed = value.trim();
+      return trimmed.isEmpty || trimmed.toLowerCase() == 'null'
+          ? null
+          : trimmed;
+    }
+    if (value is List) {
+      final parts = value
+          .map(_stringifyMessage)
+          .whereType<String>()
+          .where((s) => s.isNotEmpty)
+          .toList();
+      if (parts.isEmpty) return null;
+      return parts.join('\n');
+    }
+    if (value is Map) {
+      return _stringifyMessage(value['message'] ?? value['msg']);
+    }
+    return null;
   }
 
   static Map<String, dynamic>? _asMap(dynamic data) {
@@ -92,16 +161,36 @@ class ApiErrorParser {
     return null;
   }
 
+  static String? _firstNonEmpty(List<String?> values) {
+    for (final value in values) {
+      final trimmed = value?.trim();
+      if (trimmed != null && trimmed.isNotEmpty) return trimmed;
+    }
+    return null;
+  }
+
   /// Converts `body.email` / `query.section` → `email` / `section`.
   static Map<String, String> _parseFieldErrors(dynamic raw) {
-    if (raw is! List) return const {};
+    if (raw == null) return const {};
     final out = <String, String>{};
-    for (final item in raw) {
-      if (item is! Map) continue;
-      final fieldRaw = item['field']?.toString();
-      final message = item['message']?.toString();
-      if (fieldRaw == null || message == null) continue;
-      out[_normalizeField(fieldRaw)] = message;
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final fieldRaw = item['field']?.toString() ?? item['path']?.toString();
+        final message = _stringifyMessage(
+          item['message'] ?? item['msg'] ?? item['error'],
+        );
+        if (fieldRaw == null || message == null) continue;
+        out[_normalizeField(fieldRaw)] = message;
+      }
+      return out;
+    }
+    if (raw is Map) {
+      for (final entry in raw.entries) {
+        final message = _stringifyMessage(entry.value);
+        if (message == null) continue;
+        out[_normalizeField(entry.key.toString())] = message;
+      }
     }
     return out;
   }

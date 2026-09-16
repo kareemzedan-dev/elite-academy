@@ -25,16 +25,24 @@ class BannerEntity {
     final coupon = this.coupon;
     if (coupon == null) return null;
 
+    final type = coupon.targetType.trim().toLowerCase();
     final targetId = coupon.targetId?.trim() ?? '';
-    if (targetId.isEmpty) return null;
 
-    switch (coupon.targetType.trim().toLowerCase()) {
+    switch (type) {
+      case 'all_courses':
+      case 'all':
+        return const BannerNavigationTarget(
+          type: BannerTargetType.coursesListing,
+          targetId: '',
+        );
       case 'course':
+        if (targetId.isEmpty) return null;
         return BannerNavigationTarget(
           type: BannerTargetType.course,
           targetId: targetId,
         );
       case 'service':
+        if (targetId.isEmpty) return null;
         return BannerNavigationTarget(
           type: BannerTargetType.service,
           targetId: targetId,

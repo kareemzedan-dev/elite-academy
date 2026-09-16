@@ -1,7 +1,9 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/error/failures.dart';
 import 'package:elite_academy/core/network/token_storage.dart';
+import 'package:elite_academy/core/utils/pull_to_refresh.dart';
 import 'package:elite_academy/features/catalog/domain/entities/course_reviews_entity.dart';
 import 'package:elite_academy/features/catalog/domain/usecases/get_course_by_id_usecase.dart';
 import 'package:elite_academy/features/catalog/domain/usecases/get_course_reviews_usecase.dart';
@@ -10,6 +12,8 @@ import 'package:elite_academy/features/course_details/domain/entities/course_det
 import 'package:elite_academy/features/favorites/domain/usecases/add_favorite_usecase.dart';
 import 'package:elite_academy/features/favorites/domain/usecases/get_favorites_usecase.dart';
 import 'package:elite_academy/features/favorites/domain/usecases/remove_favorite_usecase.dart';
+import 'package:elite_academy/features/learning/domain/entities/course_enrollment_lookup.dart';
+import 'package:elite_academy/features/learning/domain/usecases/get_enrollments_usecase.dart';
 
 enum CourseDetailsStatus { initial, loading, loaded, empty, error }
 
@@ -21,6 +25,7 @@ class CourseDetailsState extends Equatable {
     this.tab = CourseDetailsTab.about,
     this.expandedSectionIds = const {},
     this.isFavorite = false,
+    this.enrollment,
   });
 
   final CourseDetailsStatus status;
@@ -29,6 +34,7 @@ class CourseDetailsState extends Equatable {
   final CourseDetailsTab tab;
   final Set<String> expandedSectionIds;
   final bool isFavorite;
+  final CourseEnrollmentMatch? enrollment;
 
   bool isSectionExpanded(String id) => expandedSectionIds.contains(id);
 
@@ -40,6 +46,8 @@ class CourseDetailsState extends Equatable {
     CourseDetailsTab? tab,
     Set<String>? expandedSectionIds,
     bool? isFavorite,
+    CourseEnrollmentMatch? enrollment,
+    bool clearEnrollment = false,
   }) {
     return CourseDetailsState(
       status: status ?? this.status,
@@ -48,12 +56,13 @@ class CourseDetailsState extends Equatable {
       tab: tab ?? this.tab,
       expandedSectionIds: expandedSectionIds ?? this.expandedSectionIds,
       isFavorite: isFavorite ?? this.isFavorite,
+      enrollment: clearEnrollment ? null : (enrollment ?? this.enrollment),
     );
   }
 
   @override
   List<Object?> get props =>
-      [status, data, failure, tab, expandedSectionIds, isFavorite];
+      [status, data, failure, tab, expandedSectionIds, isFavorite, enrollment];
 }
 
 class CourseDetailsCubit extends Cubit<CourseDetailsState> {
@@ -63,6 +72,7 @@ class CourseDetailsCubit extends Cubit<CourseDetailsState> {
     required GetFavoritesUseCase getFavoritesUseCase,
     required AddFavoriteUseCase addFavoriteUseCase,
     required RemoveFavoriteUseCase removeFavoriteUseCase,
+    required GetEnrollmentsUseCase getEnrollmentsUseCase,
     required TokenStorage tokenStorage,
     required this.courseId,
     CourseDetailsData? initialData,
@@ -71,6 +81,7 @@ class CourseDetailsCubit extends Cubit<CourseDetailsState> {
         _getFavoritesUseCase = getFavoritesUseCase,
         _addFavoriteUseCase = addFavoriteUseCase,
         _removeFavoriteUseCase = removeFavoriteUseCase,
+        _getEnrollmentsUseCase = getEnrollmentsUseCase,
         _tokenStorage = tokenStorage,
         super(
           initialData == null
@@ -87,6 +98,7 @@ class CourseDetailsCubit extends Cubit<CourseDetailsState> {
       load();
     } else {
       _syncFavoriteFlag();
+      _syncEnrollment();
     }
   }
 
@@ -95,8 +107,10 @@ class CourseDetailsCubit extends Cubit<CourseDetailsState> {
   final GetFavoritesUseCase _getFavoritesUseCase;
   final AddFavoriteUseCase _addFavoriteUseCase;
   final RemoveFavoriteUseCase _removeFavoriteUseCase;
+  final GetEnrollmentsUseCase _getEnrollmentsUseCase;
   final TokenStorage _tokenStorage;
   final String courseId;
+  bool _refreshing = false;
 
   bool get _canUseStudentApis =>
       _tokenStorage.hasToken && !_tokenStorage.isGuest;
@@ -119,15 +133,33 @@ class CourseDetailsCubit extends Cubit<CourseDetailsState> {
       ),
     );
 
+    await _fetchCourse(silent: false);
+  }
+
+  Future<void> refresh() {
+    return runPullToRefresh(
+      screen: 'CourseDetails',
+      isBusy: () => _refreshing,
+      setBusy: (busy) => _refreshing = busy,
+      action: () => _fetchCourse(silent: true),
+    );
+  }
+
+  Future<bool> _fetchCourse({required bool silent}) async {
     final courseResult = await _getCourseByIdUseCase(courseId);
     if (courseResult.isFailure) {
+      final failure = courseResult.failureOrNull;
+      if (silent) {
+        debugPrint('[PullToRefresh][CourseDetails] failed: $failure');
+        return false;
+      }
       emit(
         state.copyWith(
           status: CourseDetailsStatus.error,
-          failure: courseResult.failureOrNull,
+          failure: failure,
         ),
       );
-      return;
+      return false;
     }
 
     final course = courseResult.dataOrNull!;
@@ -142,15 +174,54 @@ class CourseDetailsCubit extends Cubit<CourseDetailsState> {
 
     final data = mapCourseDetails(course: course, reviews: reviews);
     final favoriteIds = await _loadFavoriteIds();
+    final enrollment = await _loadEnrollment(course.id);
+    if (isClosed) return false;
+    debugPrint('[CourseEnrollmentUI] courseId=${course.id}');
+    debugPrint('[CourseEnrollmentUI] enrolled=${enrollment != null}');
+    debugPrint(
+      '[CourseEnrollmentUI] completed=${enrollment?.isCompleted ?? false}',
+    );
+    debugPrint(
+      '[CourseEnrollmentUI] CTA=${enrollment?.debugCtaLabel ?? 'Buy'}',
+    );
     emit(
       state.copyWith(
         status: CourseDetailsStatus.loaded,
         data: data,
-        expandedSectionIds: data.sections.isEmpty
-            ? const {}
-            : {data.sections.first.id},
-        isFavorite: favoriteIds.contains(courseId),
+        expandedSectionIds: silent
+            ? state.expandedSectionIds
+            : (data.sections.isEmpty
+                ? const {}
+                : {data.sections.first.id}),
+        isFavorite: favoriteIds.contains(courseId) ||
+            favoriteIds.contains(course.id),
+        enrollment: enrollment,
+        clearEnrollment: enrollment == null,
         clearFailure: true,
+      ),
+    );
+    return true;
+  }
+
+  Future<CourseEnrollmentMatch?> _loadEnrollment(String resolvedCourseId) async {
+    if (!_canUseStudentApis) return null;
+    final result = await _getEnrollmentsUseCase();
+    return result.fold(
+      onFailure: (_) => null,
+      onSuccess: (enrollments) {
+        final lookup = CourseEnrollmentLookup.fromEnrollments(enrollments);
+        return lookup.find(resolvedCourseId) ?? lookup.find(courseId);
+      },
+    );
+  }
+
+  Future<void> _syncEnrollment() async {
+    final enrollment = await _loadEnrollment(courseId);
+    if (isClosed) return;
+    emit(
+      state.copyWith(
+        enrollment: enrollment,
+        clearEnrollment: enrollment == null,
       ),
     );
   }

@@ -1,7 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:elite_academy/core/error/failure_message.dart';
+import 'package:elite_academy/core/widgets/app_error_sheet.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/navigation/app_routes.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
@@ -59,14 +59,8 @@ class _RegisterBody extends StatelessWidget {
       listenWhen: (prev, next) =>
           prev.status != next.status && next.status == AuthStatus.error,
       listener: (context, state) {
-        final message = state.failure == null
-            ? null
-            : failureMessage(state.failure!);
-        if (message == null) return;
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
+        if (state.failure == null) return;
+        showFailurePopup(context, state.failure!);
       },
       child: AuthScaffold(
         body: Form(
@@ -95,7 +89,7 @@ class _RegisterBody extends StatelessWidget {
                 showRequiredAsterisk: true,
                 textInputAction: TextInputAction.next,
                 validator: AuthValidators.fullName,
-                suffixIcon: AppAssetIcon.field(
+                prefixIcon: AppAssetIcon.field(
                   AssetsManager.profileIcon,
                   color: colors.onSurface,
                 ),
@@ -108,7 +102,7 @@ class _RegisterBody extends StatelessWidget {
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 validator: AuthValidators.email,
-                suffixIcon: AppAssetIcon.field(
+                prefixIcon: AppAssetIcon.field(
                   AssetsManager.emailIcon,
                   color: colors.onSurface,
                 ),
@@ -118,6 +112,9 @@ class _RegisterBody extends StatelessWidget {
                 controller: cubit.phoneController,
                 hintText: 'hint_phone'.tr(),
                 validator: AuthValidators.phone,
+                countryCode: cubit.state.phoneCountryCode,
+                onCountryChanged: (country) =>
+                    cubit.setPhoneCountryCode(country.dialCode),
               ),
               SizedBox(height: AppSizes.h12),
               AppPasswordField(
@@ -220,6 +217,7 @@ class _RegisterBody extends StatelessWidget {
                           email: email,
                           flow: OtpFlow.register,
                           asGate: asGate,
+                          password: cubit.passwordController.text,
                         ),
                       );
                       if (asGate &&

@@ -9,6 +9,7 @@ import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/error/failure_message.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
@@ -58,11 +59,14 @@ class _ReferralBody extends StatelessWidget {
           return FeatureSheetScaffold(
             title: 'referral_title'.tr(),
             backStyle: FeatureBackStyle.navy,
-            body: Center(
+            body: AppPullRefresh.fill(
+              onRefresh: cubit.refresh,
+              child: Center(
               child: TextButton.icon(
                 onPressed: cubit.load,
                 icon: const Icon(Icons.refresh),
                 label: Text(failureMessage(state.failure!)),
+              ),
               ),
             ),
           );
@@ -100,7 +104,10 @@ class _ReferralBody extends StatelessWidget {
               ),
             ),
           ),
-          body: ListView(
+          body: AppPullRefresh(
+            onRefresh: cubit.refresh,
+            child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsetsDirectional.only(
               start: AppSizes.p20,
               end: AppSizes.p20,
@@ -209,6 +216,7 @@ class _ReferralBody extends StatelessWidget {
                 ),
               ),
             ],
+          ),
           ),
         );
       },

@@ -1,5 +1,7 @@
+import 'package:elite_academy/core/utils/mongo_id.dart';
 import 'package:elite_academy/features/catalog/domain/entities/course_detail_entity.dart';
 import 'package:elite_academy/features/catalog/domain/entities/instructor_entity.dart';
+import 'package:elite_academy/features/lesson_player/domain/lesson_playback_resolver.dart';
 
 class CourseDetailModel extends CourseDetailEntity {
   const CourseDetailModel({
@@ -61,6 +63,7 @@ class CourseDetailModel extends CourseDetailEntity {
                 locked: lessonMap['locked'] == true,
                 isCompleted: lessonMap['isCompleted'] == true,
                 isFreeTrial: lessonMap['isFreeTrial'] == true,
+                thumbnailUrl: parseLessonThumbnailFromMap(lessonMap),
               ),
             );
           }
@@ -86,7 +89,7 @@ class CourseDetailModel extends CourseDetailEntity {
     final instructorParsed = _parseInstructor(json['instructorId']);
 
     return CourseDetailModel(
-      id: (json['_id'] ?? json['id'] ?? '').toString(),
+      id: extractMongoId(json['_id'] ?? json['id']),
       title: (json['title'] ?? '').toString(),
       slug: json['slug']?.toString(),
       categoryId: _asId(json['categoryId']),
@@ -112,7 +115,7 @@ class CourseDetailModel extends CourseDetailEntity {
     if (raw == null) return (null, null);
     if (raw is Map) {
       final map = Map<String, dynamic>.from(raw);
-      final id = (map['_id'] ?? map['id'] ?? '').toString();
+      final id = extractMongoId(map['_id'] ?? map['id']);
       final fullName = (map['fullName'] ?? map['name'] ?? '').toString().trim();
       final instructor = InstructorEntity(
         id: id,
@@ -123,17 +126,12 @@ class CourseDetailModel extends CourseDetailEntity {
       );
       return (id.isEmpty ? null : id, instructor);
     }
-    final id = raw.toString();
+    final id = extractMongoId(raw);
     return (id.isEmpty ? null : id, null);
   }
 
   static String? _asId(dynamic raw) {
-    if (raw == null) return null;
-    if (raw is Map) {
-      final id = (raw['_id'] ?? raw['id'] ?? '').toString();
-      return id.isEmpty ? null : id;
-    }
-    final id = raw.toString();
+    final id = extractMongoId(raw);
     return id.isEmpty ? null : id;
   }
 

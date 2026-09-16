@@ -2,6 +2,7 @@ import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/features/catalog/domain/entities/course_detail_entity.dart';
 import 'package:elite_academy/features/catalog/domain/entities/course_reviews_entity.dart';
 import 'package:elite_academy/features/course_details/domain/entities/course_details_data.dart';
+import 'package:elite_academy/features/lesson_player/domain/lesson_playback_resolver.dart';
 
 /// Maps catalog API models into the existing course-details UI entity.
 ///
@@ -69,6 +70,8 @@ CourseDetailsData mapCourseDetails({
         durationKey: minutes == null ? null : '${minutes.round()} min',
         lessonId: lesson.id,
         videoUrl: lesson.videoUrl,
+        thumbnailUrl: lesson.thumbnailUrl ??
+            resolveVideoThumbnail(videoUrl: lesson.videoUrl),
         isFreeTrial: lesson.isFreeTrial,
       );
     }).toList();
@@ -120,6 +123,7 @@ CourseDetailsData mapCourseDetails({
     totalReviews: course.ratingCount,
     categoryId: course.categoryId,
     courseId: course.id,
+    instructorId: course.instructorId,
     ratingBreakdown: {
       5: reviews.histogram[5] ?? 0,
       4: reviews.histogram[4] ?? 0,

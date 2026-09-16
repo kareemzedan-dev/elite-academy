@@ -16,20 +16,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }) async {
     final response = await _client.post(
       ApiConstants.authLogin,
-      data: {
-        'email': email,
-        'password': password,
-      },
+      data: {'email': email, 'password': password},
     );
-    final data = ApiClient.dataAsMap(response) ?? const <String, dynamic>{};
+    final data = _authPayload(response);
     final token = ApiClient.extractToken(data) ?? '';
-    final userJson = data['user'];
-    return AuthSessionEntity(
-      token: token,
-      user: userJson is Map
-          ? UserModel.fromJson(Map<String, dynamic>.from(userJson))
-          : null,
-    );
+    return AuthSessionEntity(token: token, user: UserModel.tryParse(data));
   }
 
   @override
@@ -61,23 +52,44 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     final response = await _client.post(ApiConstants.authGuest);
     final data = ApiClient.dataAsMap(response) ?? const <String, dynamic>{};
     final token = ApiClient.extractToken(data) ?? '';
-    return AuthSessionEntity(
-      token: token,
-      isGuest: data['isGuest'] == true || true,
+    return AuthSessionEntity(token: token, isGuest: data['isGuest'] != false);
+  }
+
+  @override
+  Future<void> logout({String? deviceToken}) async {
+    await _client.post(
+      ApiConstants.authLogout,
+      data: {
+        if (deviceToken != null && deviceToken.isNotEmpty)
+          'deviceToken': deviceToken,
+      },
     );
   }
 
   @override
-  Future<void> logout() async {
-    await _client.post(ApiConstants.authLogout);
+  Future<void> registerDeviceToken({
+    required String token,
+    required String platform,
+    String? deviceId,
+  }) async {
+    await _client.post(
+      ApiConstants.authDeviceTokens,
+      data: {
+        'token': token,
+        'platform': platform,
+        if (deviceId != null && deviceId.isNotEmpty) 'deviceId': deviceId,
+      },
+    );
+  }
+
+  @override
+  Future<void> unregisterDeviceToken({required String token}) async {
+    await _client.delete(ApiConstants.authDeviceTokens, data: {'token': token});
   }
 
   @override
   Future<void> forgotPassword({required String email}) async {
-    await _client.post(
-      ApiConstants.authForgotPassword,
-      data: {'email': email},
-    );
+    await _client.post(ApiConstants.authForgotPassword, data: {'email': email});
   }
 
   @override
@@ -87,28 +99,23 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }) async {
     final response = await _client.post(
       ApiConstants.authVerifyOtp,
-      data: {
-        'email': email,
-        'code': code,
-      },
+      data: {'email': email, 'code': code},
     );
-    final data = ApiClient.dataAsMap(response) ?? const <String, dynamic>{};
-    final userJson = data['user'];
+    final data = _authPayload(response);
+    final body = response.data;
+    final root = body is Map
+        ? Map<String, dynamic>.from(body)
+        : const <String, dynamic>{};
     return OtpVerificationResultEntity(
-      token: ApiClient.extractToken(data),
-      resetToken: data['resetToken']?.toString(),
-      user: userJson is Map
-          ? UserModel.fromJson(Map<String, dynamic>.from(userJson))
-          : null,
+      token: ApiClient.extractToken(data) ?? ApiClient.extractToken(root),
+      resetToken: (data['resetToken'] ?? root['resetToken'])?.toString(),
+      user: UserModel.tryParse(data) ?? UserModel.tryParse(root),
     );
   }
 
   @override
   Future<void> resendOtp({required String email}) async {
-    await _client.post(
-      ApiConstants.authResendOtp,
-      data: {'email': email},
-    );
+    await _client.post(ApiConstants.authResendOtp, data: {'email': email});
   }
 
   @override
@@ -118,17 +125,26 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }) async {
     await _client.post(
       ApiConstants.authResetPassword,
-      data: {
-        'resetToken': resetToken,
-        'newPassword': newPassword,
-      },
+      data: {'resetToken': resetToken, 'newPassword': newPassword},
     );
   }
 
   @override
   Future<UserModel> getCurrentUser() async {
     final response = await _client.get(ApiConstants.authMe);
-    final data = ApiClient.dataAsMap(response) ?? const <String, dynamic>{};
+    final data = _authPayload(response);
+    final nested = data['user'];
+    if (nested is Map) {
+      return UserModel.fromJson(Map<String, dynamic>.from(nested));
+    }
     return UserModel.fromJson(data);
+  }
+
+  static Map<String, dynamic> _authPayload(dynamic response) {
+    final nested = ApiClient.dataAsMap(response);
+    if (nested != null) return nested;
+    final body = response.data;
+    if (body is Map) return Map<String, dynamic>.from(body);
+    return const <String, dynamic>{};
   }
 }

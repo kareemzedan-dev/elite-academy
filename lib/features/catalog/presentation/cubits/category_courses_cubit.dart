@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/network/token_storage.dart';
+import 'package:elite_academy/core/utils/pull_to_refresh.dart';
 import 'package:elite_academy/features/catalog/domain/entities/course_entity.dart';
 import 'package:elite_academy/features/catalog/domain/usecases/get_courses_usecase.dart';
 import 'package:elite_academy/features/catalog/presentation/cubits/category_courses_state.dart';
@@ -45,22 +46,33 @@ class CategoryCoursesCubit extends Cubit<CategoryCoursesState> {
   late final TextEditingController searchController;
 
   Set<String> _favoriteIds = {};
+  bool _refreshing = false;
 
   bool get _canUseStudentApis =>
       _tokenStorage.hasToken && !_tokenStorage.isGuest;
 
   Future<void> load() async {
     emit(state.copyWith(status: CategoryCoursesStatus.loading, clearFailure: true));
+    await _fetchCourses(silent: false);
+  }
 
+  Future<void> refresh() {
+    return runPullToRefresh(
+      screen: 'CategoryCourses',
+      isBusy: () => _refreshing,
+      setBusy: (busy) => _refreshing = busy,
+      action: () => _fetchCourses(silent: true),
+    );
+  }
+
+  Future<bool> _fetchCourses({required bool silent}) async {
     if (_canUseStudentApis) {
       final favoritesResult = await _getFavoritesUseCase();
       _favoriteIds = favoritesResult.fold(
-        onFailure: (_) => <String>{},
+        onFailure: (_) => _favoriteIds,
         onSuccess: (items) =>
             items.map((e) => e.id).where((id) => id.isNotEmpty).toSet(),
       );
-    } else {
-      _favoriteIds = {};
     }
 
     final categoryId = state.category.id;
@@ -69,8 +81,12 @@ class CategoryCoursesCubit extends Cubit<CategoryCoursesState> {
       categoryId: categoryId.isEmpty ? null : categoryId,
     );
 
-    result.fold(
+    return result.fold(
       onFailure: (failure) {
+        if (silent) {
+          debugPrint('[PullToRefresh][CategoryCourses] failed: $failure');
+          return false;
+        }
         emit(
           state.copyWith(
             status: CategoryCoursesStatus.error,
@@ -78,6 +94,7 @@ class CategoryCoursesCubit extends Cubit<CategoryCoursesState> {
             courses: const [],
           ),
         );
+        return false;
       },
       onSuccess: (items) {
         final courses = items.map(_mapCourse).toList();
@@ -90,6 +107,7 @@ class CategoryCoursesCubit extends Cubit<CategoryCoursesState> {
             clearFailure: true,
           ),
         );
+        return true;
       },
     );
   }

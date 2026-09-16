@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -61,13 +62,33 @@ class OrderStatusBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppSizes.rFull),
       ),
       child: Text(
-        context.tr(status.labelKey),
+        _localizedStatus(context),
         style: StylesManager.subtitleRegular(style.foreground).copyWith(
           fontSize: AppSizes.sp11,
           fontWeight: FontWeight.w700,
         ),
       ),
     );
+  }
+
+  String _localizedStatus(BuildContext context) {
+    final key = status.labelKey;
+    if (trExists(key)) return context.tr(key);
+    return switch (status) {
+      OrderStatus.rejected => context.isArabic ? 'مرفوض' : 'Rejected',
+      OrderStatus.approved => context.isArabic ? 'معتمد' : 'Approved',
+      OrderStatus.underReview =>
+        context.isArabic ? 'قيد المراجعة' : 'Under review',
+      OrderStatus.priceOffer =>
+        context.isArabic ? 'يوجد عرض سعر' : 'Price offer available',
+      OrderStatus.waitingQuote =>
+        context.isArabic ? 'بانتظار عرض سعر' : 'Waiting for quote',
+      OrderStatus.delivered => context.isArabic ? 'تم التسليم' : 'Delivered',
+      OrderStatus.inProgress =>
+        context.isArabic ? 'قيد التجهيز' : 'In progress',
+      OrderStatus.editing =>
+        context.isArabic ? 'جاري التعديل' : 'Editing in progress',
+    };
   }
 }
 

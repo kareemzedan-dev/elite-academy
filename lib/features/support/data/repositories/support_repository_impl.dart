@@ -10,7 +10,7 @@ import 'package:elite_academy/features/support/domain/repositories/support_repos
 
 class SupportRepositoryImpl implements SupportRepository {
   SupportRepositoryImpl({required SupportRemoteDataSource remote})
-      : _remote = remote;
+    : _remote = remote;
 
   final SupportRemoteDataSource _remote;
 

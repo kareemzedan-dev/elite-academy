@@ -1,4 +1,5 @@
 import 'package:elite_academy/features/course_details/domain/entities/course_details_data.dart';
+import 'package:elite_academy/features/orders/domain/entities/order_create_file.dart';
 import 'package:elite_academy/features/services/domain/entities/service_item.dart';
 
 enum PaymentMethod { bank, zainCash, cliq }
@@ -13,6 +14,34 @@ class PaymentInfo {
   final String bankNameKey;
   final String iban;
   final String beneficiaryKey;
+}
+
+class PaymentDetailRow {
+  const PaymentDetailRow({
+    required this.labelKey,
+    required this.value,
+    this.isRawLabel = false,
+  });
+
+  final String labelKey;
+  final String value;
+  final bool isRawLabel;
+}
+
+class PaymentWay {
+  const PaymentWay({
+    required this.id,
+    required this.type,
+    required this.titleKey,
+    required this.rows,
+    this.isRawTitle = false,
+  });
+
+  final String id;
+  final PaymentMethod type;
+  final String titleKey;
+  final bool isRawTitle;
+  final List<PaymentDetailRow> rows;
 }
 
 /// Local checkout draft — no backend order exists until final submit.
@@ -35,6 +64,7 @@ class OrderSummaryData {
     String? originalPrice,
     this.couponCode,
     this.discountAmount,
+    this.attachment,
   }) : originalPrice = originalPrice ?? price;
 
   final String titleKey;
@@ -59,6 +89,7 @@ class OrderSummaryData {
   final String originalPrice;
   final String? couponCode;
   final double? discountAmount;
+  final OrderCreateFile? attachment;
 
   String get orderType => isService ? 'service' : 'course';
 
@@ -80,10 +111,12 @@ class OrderSummaryData {
     String? originalPrice,
     String? couponCode,
     double? discountAmount,
+    OrderCreateFile? attachment,
     bool clearCouponCode = false,
     bool clearDiscountAmount = false,
     bool clearOrderId = false,
     bool clearRequestFields = false,
+    bool clearAttachment = false,
   }) {
     return OrderSummaryData(
       titleKey: titleKey ?? this.titleKey,
@@ -107,6 +140,7 @@ class OrderSummaryData {
       discountAmount: clearDiscountAmount
           ? null
           : (discountAmount ?? this.discountAmount),
+      attachment: clearAttachment ? null : (attachment ?? this.attachment),
     );
   }
 
@@ -148,6 +182,7 @@ class OrderSummaryData {
     ServiceItem service, {
     String? orderId,
     Map<String, dynamic>? requestFields,
+    OrderCreateFile? attachment,
   }) {
     final price = service.startingPrice ?? service.listPrice ?? '0.00';
     return OrderSummaryData(
@@ -165,6 +200,7 @@ class OrderSummaryData {
       orderId: orderId,
       serviceId: service.id,
       requestFields: requestFields,
+      attachment: attachment,
     );
   }
 }

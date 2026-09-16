@@ -9,10 +9,13 @@ import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
 import 'package:elite_academy/core/widgets/user_avatar.dart';
+import 'package:elite_academy/core/auth/session_access.dart';
 import 'package:elite_academy/features/authentication/presentation/cubits/session_cubit.dart';
 import 'package:elite_academy/features/authentication/presentation/cubits/session_state.dart';
-import 'package:elite_academy/features/chat/presentation/views/chat_view.dart';
+import 'package:elite_academy/features/chat/presentation/chat_navigator.dart';
+import 'package:elite_academy/features/notifications/presentation/cubits/unread_notifications_cubit.dart';
 import 'package:elite_academy/features/notifications/presentation/views/notifications_view.dart';
+import 'package:elite_academy/features/profile/presentation/views/edit_profile_view.dart';
 
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
@@ -26,11 +29,29 @@ class HomeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    UnreadNotificationsCubit? unreadCubit;
+    try {
+      unreadCubit = context.read<UnreadNotificationsCubit>();
+    } catch (_) {
+      unreadCubit = null;
+    }
+    if (unreadCubit == null) {
+      return _buildHeader(context, notificationBadge);
+    }
+    return BlocBuilder<UnreadNotificationsCubit, UnreadNotificationsState>(
+      bloc: unreadCubit,
+      builder: (context, unread) => _buildHeader(context, unread.count),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, int badge) {
     return BlocBuilder<SessionCubit, SessionState>(
       builder: (context, session) {
         final name = session.displayName.isNotEmpty
             ? session.displayName
-            : 'home_guest_name'.tr();
+            : (session.canUseStudentApis
+                ? (session.user?.email ?? '')
+                : 'home_guest_name'.tr());
 
         return Container(
           width: double.infinity,
@@ -43,52 +64,68 @@ class HomeHeader extends StatelessWidget {
           ),
           child: Row(
             children: [
-              UserAvatar(
-                name: name,
-                imageUrl: session.avatarUrl,
-                size: AppSizes.w(40),
-                backgroundColor: ColorsManager.white.withValues(alpha: 0.18),
-                foregroundColor: ColorsManager.white,
-              ),
-              SizedBox(width: AppSizes.p12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'home_greeting'.tr(args: [name]),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: StylesManager.languageLabel(ColorsManager.white)
-                          .copyWith(fontSize: AppSizes.sp14),
+                child: Material(
+                  color: ColorsManager.transparent,
+                  child: InkWell(
+                    onTap: () => EditProfileView.open(context),
+                    borderRadius: BorderRadius.circular(AppSizes.r12),
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        end: AppSizes.p8,
+                        top: AppSizes.p4,
+                        bottom: AppSizes.p4,
+                      ),
+                      child: Row(
+                        children: [
+                          UserAvatar(
+                            name: name,
+                            imageUrl: session.avatarUrl,
+                            size: AppSizes.w(40),
+                            backgroundColor:
+                                ColorsManager.white.withValues(alpha: 0.18),
+                            foregroundColor: ColorsManager.white,
+                          ),
+                          SizedBox(width: AppSizes.p12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'home_greeting'.tr(args: [name]),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: StylesManager.languageLabel(
+                                    ColorsManager.white,
+                                  ).copyWith(fontSize: AppSizes.sp14),
+                                ),
+                                SizedBox(height: AppSizes.h4),
+                                Text(
+                                  'home_greeting_subtitle'.tr(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: StylesManager.subtitleRegular(
+                                    ColorsManager.white.withValues(alpha: 0.72),
+                                  ).copyWith(fontSize: AppSizes.sp12),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    SizedBox(height: AppSizes.h4),
-                    Text(
-                      'home_greeting_subtitle'.tr(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: StylesManager.subtitleRegular(
-                        ColorsManager.white.withValues(alpha: 0.72),
-                      ).copyWith(fontSize: AppSizes.sp12),
-                    ),
-                  ],
+                  ),
                 ),
               ),
               _HeaderAction(
                 asset: AssetsManager.chatIcon,
                 badge: supportBadge,
-                onTap: () {
-                  AuthRequiredNavigator.push(
-                    context,
-                    reason: AuthPromptReason.chat,
-                    builder: (_) => const ChatView(),
-                  );
-                },
+                onTap: () => ChatNavigator.openInbox(context),
               ),
               SizedBox(width: AppSizes.p10),
               _HeaderAction(
                 asset: AssetsManager.notificationIcon,
-                badge: notificationBadge,
+                badge: badge,
                 onTap: () {
                   AuthRequiredNavigator.push(
                     context,

@@ -1,3 +1,4 @@
+import 'package:elite_academy/core/utils/mongo_id.dart';
 import 'package:elite_academy/features/notifications/domain/entities/notification_category.dart';
 import 'package:elite_academy/features/notifications/domain/entities/notification_item.dart';
 
@@ -9,18 +10,30 @@ class NotificationModel extends NotificationItem {
     required super.timeLabel,
     required super.category,
     super.isUnread,
+    super.type,
+    super.relatedEntityType,
+    super.relatedEntityId,
+    super.createdAt,
   });
 
   factory NotificationModel.fromJson(Map<String, dynamic> json) {
     final type = (json['type'] ?? '').toString();
-    final createdAt = json['createdAt']?.toString();
+    final createdRaw = json['createdAt']?.toString();
+    final createdAt = DateTime.tryParse(createdRaw ?? '');
+    final relatedId = extractMongoId(
+      json['relatedEntityId'] ?? json['relatedId'],
+    );
     return NotificationModel(
-      id: (json['_id'] ?? json['id'] ?? '').toString(),
+      id: extractMongoId(json['_id'] ?? json['id']),
       titleKey: (json['title'] ?? '').toString(),
       bodyKey: (json['message'] ?? json['body'] ?? '').toString(),
-      timeLabel: _formatDateTime(createdAt),
+      timeLabel: _formatDateTime(createdRaw),
       category: _mapCategory(type),
       isUnread: json['isRead'] != true,
+      type: type.isEmpty ? null : type,
+      relatedEntityType: json['relatedEntityType']?.toString(),
+      relatedEntityId: relatedId.isEmpty ? null : relatedId,
+      createdAt: createdAt,
     );
   }
 
@@ -33,6 +46,8 @@ class NotificationModel extends NotificationItem {
       case 'order_status':
       case 'quote_ready':
       case 'payment_approved_course':
+      case 'admin_order_pending':
+      case 'admin_receipt_uploaded':
         return NotificationCategory.orders;
       default:
         return NotificationCategory.orders;

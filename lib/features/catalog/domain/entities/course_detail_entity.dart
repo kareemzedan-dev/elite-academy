@@ -26,6 +26,7 @@ class CurriculumLessonEntity {
     required this.locked,
     this.isCompleted = false,
     this.isFreeTrial = false,
+    this.thumbnailUrl,
   });
 
   final String id;
@@ -37,6 +38,7 @@ class CurriculumLessonEntity {
   final bool locked;
   final bool isCompleted;
   final bool isFreeTrial;
+  final String? thumbnailUrl;
 }
 
 class CurriculumSectionEntity {

@@ -8,6 +8,8 @@ import 'package:elite_academy/core/theme/theme_cubit.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
+import 'package:elite_academy/core/widgets/developed_by_link.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/features/certificate/presentation/views/certificates_view.dart';
 import 'package:elite_academy/features/favorites/presentation/views/favorites_view.dart';
 import 'package:elite_academy/features/instructor/presentation/views/instructor_analytics_view.dart';
@@ -78,7 +80,10 @@ class _ProfileBody extends StatelessWidget {
                     ),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: ListView(
+                  child: AppPullRefresh(
+                    onRefresh: cubit.refresh,
+                    child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: EdgeInsetsDirectional.only(
                       start: AppSizes.p16,
                       end: AppSizes.p16,
@@ -313,22 +318,33 @@ class _ProfileBody extends StatelessWidget {
                         ),
                       ),
                       SizedBox(height: AppSizes.h20),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'profile_developed_by'.tr(),
-                            style: StylesManager.subtitleRegular(colors.subtitle)
-                                .copyWith(fontSize: AppSizes.sp12),
+                      DevelopedByLink(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: AppSizes.p8,
+                            vertical: AppSizes.h4,
                           ),
-                          SizedBox(width: AppSizes.p8),
-                          AppAssetIcon(
-                            AssetsManager.biznaLogo,
-                            size: AppSizes.w(52),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'profile_developed_by'.tr(),
+                                style: StylesManager.subtitleRegular(
+                                  colors.subtitle,
+                                ).copyWith(fontSize: AppSizes.sp12),
+                              ),
+                              SizedBox(width: AppSizes.p8),
+                              AppAssetIcon(
+                                AssetsManager.biznaLogo,
+                                size: AppSizes.w(52),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ],
+                  ),
                   ),
                 ),
               ),

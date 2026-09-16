@@ -17,9 +17,18 @@ import 'package:elite_academy/features/course_home/domain/entities/course_home_d
 import 'package:elite_academy/features/course_home/presentation/widgets/course_rating_sheet.dart';
 
 class CourseCompletionView extends StatelessWidget {
-  const CourseCompletionView({super.key});
+  const CourseCompletionView({
+    super.key,
+    this.courseId,
+    this.courseTitle,
+    this.homeData,
+  });
 
   static const String routeName = '/course-completion';
+
+  final String? courseId;
+  final String? courseTitle;
+  final CourseHomeData? homeData;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +81,14 @@ class CourseCompletionView extends StatelessWidget {
                 ),
                 SizedBox(height: AppSizes.h10),
                 Text(
-                  context.tr('course_completion_body'),
+                  context.tr(
+                    'course_completion_body',
+                    args: [
+                      (courseTitle ?? '').trim().isEmpty
+                          ? context.tr('certificate_title')
+                          : courseTitle!,
+                    ],
+                  ),
                   textAlign: TextAlign.center,
                   style: StylesManager.subtitleRegular(colors.subtitle).copyWith(
                     fontSize: AppSizes.sp13,
@@ -99,25 +115,32 @@ class CourseCompletionView extends StatelessWidget {
                   onPressed: () {
                     CourseRatingSheet.show(
                       context,
-                      data: const CourseHomeData(
-                        titleKey: '',
-                        imageAsset: '',
-                        progress: 1,
-                        completedLessons: 0,
-                        totalLessons: 0,
-                        aboutKey: '',
-                        rating: 0,
-                        userRating: 0,
-                        lecturesCount: 0,
-                        hoursCount: 0,
-                        stats: [],
-                        sections: [],
-                      ),
+                      data: homeData ??
+                          CourseHomeData(
+                            titleKey: courseTitle ?? '',
+                            imageAsset: '',
+                            progress: 1,
+                            completedLessons: 0,
+                            totalLessons: 0,
+                            aboutKey: '',
+                            rating: 0,
+                            userRating: 0,
+                            lecturesCount: 0,
+                            hoursCount: 0,
+                            stats: const [],
+                            sections: const [],
+                            courseId: courseId,
+                            isCompleted: true,
+                          ),
                       initialRating: 0,
                       onSubmitted: (_) {
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (context.mounted) {
-                            RatingThanksSheet.show(context);
+                            RatingThanksSheet.show(
+                              context,
+                              courseId: courseId,
+                              courseTitle: courseTitle,
+                            );
                           }
                         });
                       },
@@ -129,7 +152,10 @@ class CourseCompletionView extends StatelessWidget {
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => const CertificateView(),
+                        builder: (_) => CertificateView(
+                          courseId: courseId,
+                          courseTitle: courseTitle,
+                        ),
                       ),
                     );
                   },

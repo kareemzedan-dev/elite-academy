@@ -28,6 +28,14 @@ class OnboardingCubit extends Cubit<OnboardingState> {
     );
   }
 
+  void previousPage(PageController controller) {
+    if (state.currentPage <= 0) return;
+    controller.previousPage(
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeInOut,
+    );
+  }
+
   Future<void> completeOnboarding() async {
     if (state.isCompleting) return;
     emit(state.copyWith(isCompleting: true));

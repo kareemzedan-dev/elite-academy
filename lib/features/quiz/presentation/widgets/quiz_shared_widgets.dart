@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
@@ -226,6 +228,7 @@ class QuizStatCard extends StatelessWidget {
           Text(
             value,
             textAlign: TextAlign.center,
+            textDirection: ui.TextDirection.ltr,
             style: StylesManager.languageLabel(colors.onSurface).copyWith(
               fontSize: AppSizes.sp13,
               fontWeight: FontWeight.w800,

@@ -8,9 +8,17 @@ import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_icon.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
+import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
+import 'package:elite_academy/core/widgets/user_avatar.dart';
+import 'package:elite_academy/features/course_details/presentation/views/course_details_view.dart';
+import 'package:elite_academy/features/chat/domain/chat_access.dart';
+import 'package:elite_academy/features/chat/domain/entities/chat_thread_target.dart';
 import 'package:elite_academy/features/chat/domain/repositories/chat_repository.dart';
 import 'package:elite_academy/features/chat/domain/usecases/ensure_chat_conversation_usecase.dart';
+import 'package:elite_academy/features/chat/domain/usecases/ensure_instructor_chat_usecase.dart';
+import 'package:elite_academy/features/chat/domain/usecases/ensure_service_chat_usecase.dart';
 import 'package:elite_academy/features/chat/domain/usecases/get_chat_messages_usecase.dart';
 import 'package:elite_academy/features/chat/domain/usecases/mark_chat_read_usecase.dart';
 import 'package:elite_academy/features/chat/domain/usecases/send_chat_message_usecase.dart';
@@ -18,21 +26,31 @@ import 'package:elite_academy/features/chat/domain/usecases/upload_chat_attachme
 import 'package:elite_academy/features/chat/presentation/cubits/chat_cubit.dart';
 import 'package:elite_academy/features/chat/presentation/widgets/chat_empty_state.dart';
 import 'package:elite_academy/features/chat/presentation/widgets/chat_input_bar.dart';
+import 'package:elite_academy/features/chat/presentation/widgets/chat_instructor_gated_state.dart';
 import 'package:elite_academy/features/chat/presentation/widgets/chat_message_bubble.dart';
 import 'package:elite_academy/features/chat/services/chat_audio_player_service.dart';
 import 'package:elite_academy/features/chat/services/chat_voice_recorder_service.dart';
 
 class ChatView extends StatelessWidget {
-  const ChatView({super.key});
+  const ChatView({
+    super.key,
+    this.target = const ChatThreadTarget.support(),
+  });
 
-  static const String routeName = '/chat';
+  static const String routeName = '/chat/thread';
+
+  final ChatThreadTarget target;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => ChatCubit(
+        target: target,
         ensureChatConversationUseCase:
             context.read<EnsureChatConversationUseCase>(),
+        ensureInstructorChatUseCase:
+            context.read<EnsureInstructorChatUseCase>(),
+        ensureServiceChatUseCase: context.read<EnsureServiceChatUseCase>(),
         getChatMessagesUseCase: context.read<GetChatMessagesUseCase>(),
         sendChatMessageUseCase: context.read<SendChatMessageUseCase>(),
         uploadChatAttachmentUseCase:
@@ -111,13 +129,27 @@ class _ChatBodyState extends State<_ChatBody> with WidgetsBindingObserver {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
-                                  'chat_title'.tr(),
+                                  _headerTitle(context, state),
                                   textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: StylesManager.titleBold(
                                     ColorsManager.white,
                                   ).copyWith(fontSize: AppSizes.sp16),
                                 ),
-                                if (state.isPeerTyping)
+                                if (_headerSubtitle(context, state).isNotEmpty &&
+                                    !state.isPeerTyping &&
+                                    state.isSocketConnected)
+                                  Text(
+                                    _headerSubtitle(context, state),
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: StylesManager.subtitleRegular(
+                                      ColorsManager.white.withValues(alpha: 0.8),
+                                    ).copyWith(fontSize: AppSizes.sp11),
+                                  )
+                                else if (state.isPeerTyping)
                                   Text(
                                     'chat_typing'.tr(),
                                     style: StylesManager.subtitleRegular(
@@ -136,13 +168,7 @@ class _ChatBodyState extends State<_ChatBody> with WidgetsBindingObserver {
                             ),
                           ),
                           SizedBox(width: AppSizes.p12),
-                          CircleAvatar(
-                            radius: AppSizes.w(18),
-                            backgroundColor:
-                                ColorsManager.white.withValues(alpha: 0.12),
-                            backgroundImage:
-                                const AssetImage(AssetsManager.appLogo),
-                          ),
+                          _headerAvatar(state),
                         ],
                       ),
                     ),
@@ -161,7 +187,7 @@ class _ChatBodyState extends State<_ChatBody> with WidgetsBindingObserver {
                   child: Column(
                     children: [
                       Expanded(child: _buildMessages(context, state, cubit)),
-                      ChatInputBar(cubit: cubit),
+                      if (!state.hasError) ChatInputBar(cubit: cubit),
                     ],
                   ),
                 ),
@@ -170,6 +196,55 @@ class _ChatBodyState extends State<_ChatBody> with WidgetsBindingObserver {
           ),
         );
       },
+    );
+  }
+
+  String _headerTitle(BuildContext context, ChatState state) {
+    final conversation = state.conversation;
+    final target = state.target;
+    switch (target.type) {
+      case ChatConversationType.support:
+        return context.tr('chat_title');
+      case ChatConversationType.instructor:
+        final name = (conversation?.instructorName ?? target.title ?? '')
+            .trim();
+        return name.isEmpty ? context.tr('chat_instructor_fallback') : name;
+      case ChatConversationType.service:
+        final name = (conversation?.serviceTitle ?? target.title ?? '').trim();
+        return name.isEmpty ? context.tr('chat_service_fallback') : name;
+    }
+  }
+
+  String _headerSubtitle(BuildContext context, ChatState state) {
+    final conversation = state.conversation;
+    final target = state.target;
+    switch (target.type) {
+      case ChatConversationType.support:
+        return '';
+      case ChatConversationType.instructor:
+        return (conversation?.courseTitle ?? target.subtitle ?? '').trim();
+      case ChatConversationType.service:
+        return context.tr('chat_service_header_subtitle');
+    }
+  }
+
+  Widget _headerAvatar(ChatState state) {
+    final target = state.target;
+    if (target.type == ChatConversationType.instructor) {
+      final name = (state.conversation?.instructorName ?? target.title ?? '')
+          .trim();
+      return UserAvatar(
+        name: name.isEmpty ? '?' : name,
+        imageUrl: state.conversation?.instructorAvatarUrl ?? target.avatarUrl,
+        size: AppSizes.w(36),
+        backgroundColor: ColorsManager.white.withValues(alpha: 0.18),
+        foregroundColor: ColorsManager.white,
+      );
+    }
+    return CircleAvatar(
+      radius: AppSizes.w(18),
+      backgroundColor: ColorsManager.white.withValues(alpha: 0.12),
+      backgroundImage: const AssetImage(AssetsManager.appLogo),
     );
   }
 
@@ -182,30 +257,70 @@ class _ChatBodyState extends State<_ChatBody> with WidgetsBindingObserver {
       return const ChatMessagesShimmer();
     }
     if (state.hasError) {
+      if (isInstructorEnrollmentChatFailure(state.failure)) {
+        return ChatInstructorGatedState(
+          onEnroll: () {
+            final courseId = cubit.target.courseId?.trim() ?? '';
+            if (courseId.isEmpty) {
+              Navigator.of(context).maybePop();
+              return;
+            }
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute<void>(
+                builder: (_) => CourseDetailsView(courseId: courseId),
+              ),
+            );
+          },
+          onBack: () => Navigator.of(context).maybePop(),
+        );
+      }
       return Center(
         child: Padding(
           padding: EdgeInsets.all(AppSizes.p24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                failureMessage(state.failure!),
-                textAlign: TextAlign.center,
-              ),
-              SizedBox(height: AppSizes.h12),
-              TextButton(
-                onPressed: cubit.load,
-                child: Text(context.tr('error_unknown')),
-              ),
-            ],
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: AppSizes.w(360)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.forum_outlined,
+                  size: AppSizes.sp36,
+                  color: context.appColors.subtitle,
+                ),
+                SizedBox(height: AppSizes.h16),
+                Text(
+                  failureMessage(state.failure!),
+                  textAlign: TextAlign.center,
+                  style: StylesManager.subtitleRegular(
+                    context.appColors.onSurface,
+                  ).copyWith(
+                    fontSize: AppSizes.sp14,
+                    height: 1.5,
+                  ),
+                ),
+                SizedBox(height: AppSizes.h20),
+                PrimaryButton(
+                  label: context.tr('chat_retry'),
+                  onPressed: cubit.load,
+                ),
+              ],
+            ),
           ),
         ),
       );
     }
-    if (state.isEmpty) return const ChatEmptyState();
+    if (state.isEmpty) {
+      return AppPullRefresh.fill(
+        onRefresh: cubit.refresh,
+        child: const ChatEmptyState(),
+      );
+    }
 
-    return ListView.builder(
+    return AppPullRefresh(
+      onRefresh: cubit.refresh,
+      child: ListView.builder(
       controller: cubit.scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsetsDirectional.only(
         start: AppSizes.p16,
         end: AppSizes.p16,
@@ -232,6 +347,7 @@ class _ChatBodyState extends State<_ChatBody> with WidgetsBindingObserver {
           cubit: cubit,
         );
       },
+    ),
     );
   }
 }

@@ -19,8 +19,8 @@ class AssignmentData {
     required this.maxPoints,
     required this.courseTitleKey,
     this.teacherNotesKey,
-    this.scorePercent = 80,
-    this.passingPercent = 70,
+    this.scorePercent = 0,
+    this.submittedAtLabel,
   });
 
   final String sectionTitleKey;
@@ -31,5 +31,29 @@ class AssignmentData {
   final String courseTitleKey;
   final String? teacherNotesKey;
   final int scorePercent;
-  final int passingPercent;
+  final String? submittedAtLabel;
+
+  AssignmentData copyWith({
+    String? sectionTitleKey,
+    String? titleKey,
+    String? bodyKey,
+    String? deadline,
+    int? maxPoints,
+    String? courseTitleKey,
+    String? teacherNotesKey,
+    int? scorePercent,
+    String? submittedAtLabel,
+  }) {
+    return AssignmentData(
+      sectionTitleKey: sectionTitleKey ?? this.sectionTitleKey,
+      titleKey: titleKey ?? this.titleKey,
+      bodyKey: bodyKey ?? this.bodyKey,
+      deadline: deadline ?? this.deadline,
+      maxPoints: maxPoints ?? this.maxPoints,
+      courseTitleKey: courseTitleKey ?? this.courseTitleKey,
+      teacherNotesKey: teacherNotesKey ?? this.teacherNotesKey,
+      scorePercent: scorePercent ?? this.scorePercent,
+      submittedAtLabel: submittedAtLabel ?? this.submittedAtLabel,
+    );
+  }
 }

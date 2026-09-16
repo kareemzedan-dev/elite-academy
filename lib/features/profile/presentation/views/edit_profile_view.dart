@@ -1,7 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:elite_academy/core/error/failure_message.dart';
+import 'package:elite_academy/core/auth/auth_prompt_reason.dart';
+import 'package:elite_academy/core/auth/auth_required_action.dart';
+import 'package:elite_academy/core/widgets/app_error_sheet.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -31,6 +33,23 @@ class EditProfileView extends StatelessWidget {
 
   final UserEntity user;
 
+  /// Opens edit profile after ensuring a student session (guest sees the auth prompt).
+  static Future<void> open(BuildContext context) {
+    return AuthRequiredAction.run(
+      context,
+      reason: AuthPromptReason.profile,
+      onAuthenticated: () async {
+        final user = context.read<SessionCubit>().state.user;
+        if (user == null || !context.mounted) return;
+        await Navigator.of(context).push<UserEntity>(
+          MaterialPageRoute<UserEntity>(
+            builder: (_) => EditProfileView(user: user),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
@@ -58,17 +77,12 @@ class _EditProfileBody extends StatelessWidget {
           previous.failure != current.failure ||
           previous.pickErrorKey != current.pickErrorKey,
       listener: (context, state) {
-        final messenger = ScaffoldMessenger.of(context);
         if (state.pickErrorKey != null) {
-          messenger.showSnackBar(
-            SnackBar(content: Text(context.tr(state.pickErrorKey!))),
-          );
+          showErrorPopup(context, state.pickErrorKey!);
         }
         final failure = state.failure;
         if (failure != null) {
-          messenger.showSnackBar(
-            SnackBar(content: Text(failureMessage(failure))),
-          );
+          showFailurePopup(context, failure);
         }
       },
       child: BlocBuilder<EditProfileCubit, EditProfileState>(
@@ -139,7 +153,7 @@ class _EditProfileBody extends StatelessWidget {
                     useFloatingLabel: true,
                     validator: cubit.validateName,
                     textInputAction: TextInputAction.next,
-                    suffixIcon: AppAssetIcon.field(
+                    prefixIcon: AppAssetIcon.field(
                       AssetsManager.profileIcon,
                       color: colors.onSurface,
                     ),
@@ -152,7 +166,7 @@ class _EditProfileBody extends StatelessWidget {
                     keyboardType: TextInputType.emailAddress,
                     validator: cubit.validateEmail,
                     textInputAction: TextInputAction.next,
-                    suffixIcon: AppAssetIcon.field(
+                    prefixIcon: AppAssetIcon.field(
                       AssetsManager.emailIcon,
                       color: colors.onSurface,
                     ),
@@ -162,6 +176,9 @@ class _EditProfileBody extends StatelessWidget {
                     controller: cubit.phoneController,
                     hintText: 'edit_profile_phone'.tr(),
                     validator: cubit.validatePhone,
+                    countryCode: cubit.phoneCountryCode,
+                    onCountryChanged: (country) =>
+                        cubit.phoneCountryCode = country.dialCode,
                   ),
                   SizedBox(height: AppSizes.h14),
                   AppTextField(
@@ -170,7 +187,7 @@ class _EditProfileBody extends StatelessWidget {
                     useFloatingLabel: true,
                     validator: cubit.validateRequired,
                     textInputAction: TextInputAction.next,
-                    suffixIcon: AppAssetIcon.field(
+                    prefixIcon: AppAssetIcon.field(
                       AssetsManager.universityIcon,
                       color: colors.onSurface,
                     ),
@@ -182,7 +199,7 @@ class _EditProfileBody extends StatelessWidget {
                     useFloatingLabel: true,
                     validator: cubit.validateRequired,
                     textInputAction: TextInputAction.done,
-                    suffixIcon: AppIcon(
+                    prefixIcon: AppIcon(
                       Icons.school_outlined,
                       color: colors.onSurface,
                       size: AppSizes.iconField,

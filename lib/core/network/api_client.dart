@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:elite_academy/core/error/failures.dart';
 import 'package:elite_academy/core/network/api_constants.dart';
@@ -17,7 +19,9 @@ class ApiClient {
   ApiClient({
     required TokenStorage tokenStorage,
     Dio? dio,
+    Future<void> Function()? onUnauthorized,
   })  : _tokenStorage = tokenStorage,
+        _onUnauthorized = onUnauthorized,
         _dio = dio ??
             Dio(
               BaseOptions(
@@ -41,6 +45,7 @@ class ApiClient {
           handler.next(options);
         },
         onError: (error, handler) {
+          _maybeHandleUnauthorized(error);
           handler.next(error);
         },
       ),
@@ -49,6 +54,35 @@ class ApiClient {
 
   final Dio _dio;
   final TokenStorage _tokenStorage;
+  Future<void> Function()? _onUnauthorized;
+
+  void setUnauthorizedHandler(Future<void> Function()? handler) {
+    _onUnauthorized = handler;
+  }
+
+  void _maybeHandleUnauthorized(DioException error) {
+    if (error.response?.statusCode != 401) return;
+    if (_onUnauthorized == null) return;
+    if (!_tokenStorage.hasToken) return;
+    final path = error.requestOptions.path;
+    if (_isCredentialOrPublicAuth(path)) return;
+    unawaited(_onUnauthorized!.call());
+  }
+
+  /// Login/OTP 401 is invalid credentials — do not wipe an existing session.
+  static bool _isCredentialOrPublicAuth(String path) {
+    const skip = [
+      ApiConstants.authLogin,
+      ApiConstants.authRegister,
+      ApiConstants.authGuest,
+      ApiConstants.authForgotPassword,
+      ApiConstants.authVerifyOtp,
+      ApiConstants.authResendOtp,
+      ApiConstants.authResetPassword,
+      ApiConstants.authLogout,
+    ];
+    return skip.any(path.contains);
+  }
 
   Dio get dio => _dio;
 

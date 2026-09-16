@@ -7,9 +7,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:elite_academy/core/auth/auth_prompt_reason.dart';
 import 'package:elite_academy/core/auth/auth_required_action.dart';
-import 'package:elite_academy/core/error/failure_message.dart';
+import 'package:elite_academy/core/widgets/app_error_sheet.dart';
 import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
+import 'package:elite_academy/core/navigation/app_routes.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
@@ -21,6 +22,7 @@ import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/features/checkout/domain/entities/order_summary_data.dart';
 import 'package:elite_academy/features/checkout/presentation/views/order_summary_view.dart';
 import 'package:elite_academy/features/checkout/presentation/widgets/order_confirmation_sheet.dart';
+import 'package:elite_academy/features/home/presentation/views/shell_tab_navigator.dart';
 import 'package:elite_academy/features/orders/domain/usecases/create_order_usecase.dart';
 import 'package:elite_academy/features/services/domain/entities/service_item.dart';
 import 'package:elite_academy/features/services/presentation/cubits/service_request_cubit.dart';
@@ -69,6 +71,7 @@ class _ServiceRequestBody extends StatelessWidget {
             data: OrderSummaryData.fromService(
               service,
               requestFields: fields,
+              attachment: cubit.attachmentFromPickedFile(),
             ),
           ),
         ),
@@ -86,10 +89,12 @@ class _ServiceRequestBody extends StatelessWidget {
       bodyKey: 'service_quote_success_body',
       illustrationAsset: AssetsManager.orderSuccessIllustration,
       onGoToOrders: () {
-        Navigator.of(context).popUntil((route) => route.isFirst);
+        Navigator.of(context).pop();
+        AppRoutes.openHome(context, tab: ShellTabNavigator.orders);
       },
       onContinueBrowsing: () {
-        Navigator.of(context).popUntil((route) => route.isFirst);
+        Navigator.of(context).pop();
+        AppRoutes.openHome(context);
       },
     );
   }
@@ -107,17 +112,12 @@ class _ServiceRequestBody extends StatelessWidget {
           previous.pickErrorKey != current.pickErrorKey ||
           previous.failure != current.failure,
       listener: (context, state) {
-        final messenger = ScaffoldMessenger.of(context);
         if (state.pickErrorKey != null) {
-          messenger.showSnackBar(
-            SnackBar(content: Text(context.tr(state.pickErrorKey!))),
-          );
+          showErrorPopup(context, state.pickErrorKey!);
         }
         final failure = state.failure;
         if (failure != null) {
-          messenger.showSnackBar(
-            SnackBar(content: Text(failureMessage(failure))),
-          );
+          showFailurePopup(context, failure);
         }
       },
       child: FeatureSheetScaffold(

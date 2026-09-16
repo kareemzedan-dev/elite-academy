@@ -1,7 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:elite_academy/core/error/failure_message.dart';
+import 'package:elite_academy/core/widgets/app_error_sheet.dart';
 import 'package:elite_academy/core/navigation/app_routes.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -12,6 +12,7 @@ import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/features/checkout/domain/entities/order_summary_data.dart';
 import 'package:elite_academy/features/checkout/presentation/cubits/upload_receipt_cubit.dart';
 import 'package:elite_academy/features/checkout/presentation/widgets/order_confirmation_sheet.dart';
+import 'package:elite_academy/features/home/presentation/views/shell_tab_navigator.dart';
 import 'package:elite_academy/features/checkout/presentation/widgets/receipt_upload_zone.dart';
 import 'package:elite_academy/features/orders/domain/usecases/create_order_usecase.dart';
 import 'package:elite_academy/features/orders/domain/usecases/upload_order_payment_receipt_usecase.dart';
@@ -55,9 +56,7 @@ class _UploadReceiptBody extends StatelessWidget {
     if (!ok || !context.mounted) {
       final failure = cubit.state.failure;
       if (failure != null && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failureMessage(failure))),
-        );
+        showFailurePopup(context, failure);
       }
       return;
     }
@@ -66,17 +65,11 @@ class _UploadReceiptBody extends StatelessWidget {
       context,
       onGoToOrders: () {
         Navigator.of(context).pop();
-        Navigator.of(context).pushNamedAndRemoveUntil(
-          AppRoutes.home,
-          (_) => false,
-        );
+        AppRoutes.openHome(context, tab: ShellTabNavigator.orders);
       },
       onContinueBrowsing: () {
         Navigator.of(context).pop();
-        Navigator.of(context).pushNamedAndRemoveUntil(
-          AppRoutes.home,
-          (_) => false,
-        );
+        AppRoutes.openHome(context);
       },
     );
   }

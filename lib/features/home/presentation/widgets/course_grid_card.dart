@@ -178,9 +178,14 @@ class CourseGridCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'home_price_jod'.tr(args: [course.price]),
-                        style: StylesManager.languageLabel(_priceGold)
-                            .copyWith(fontSize: AppSizes.sp13),
+                        _ctaLabel(),
+                        style: StylesManager.languageLabel(
+                          course.isCompleted
+                              ? colors.subtitle
+                              : course.isEnrolled
+                                  ? ColorsManager.primary
+                                  : _priceGold,
+                        ).copyWith(fontSize: AppSizes.sp13),
                       ),
                     ],
                   ),
@@ -191,6 +196,12 @@ class CourseGridCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _ctaLabel() {
+    if (course.isCompleted) return 'learning_status_completed'.tr();
+    if (course.isEnrolled) return 'home_continue_learning'.tr();
+    return 'home_price_jod'.tr(args: [course.price]);
   }
 }
 

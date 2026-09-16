@@ -10,6 +10,8 @@ import 'package:elite_academy/features/chat/data/models/chat_message_model.dart'
 import 'package:elite_academy/features/chat/domain/entities/chat_conversation.dart';
 import 'package:elite_academy/features/chat/domain/entities/chat_message.dart';
 import 'package:elite_academy/features/chat/domain/repositories/chat_repository.dart';
+import 'package:elite_academy/features/notifications/data/models/notification_model.dart';
+import 'package:elite_academy/features/notifications/domain/entities/notification_item.dart';
 
 /// Single app-wide Socket.IO connection for student chat realtime.
 class ChatSocketDataSource {
@@ -19,6 +21,7 @@ class ChatSocketDataSource {
 
   io.Socket? _socket;
   String? _joinedConversationId;
+  String? _connectedToken;
   bool _connecting = false;
 
   /// True after the first successful connect of the current socket lifetime.
@@ -40,6 +43,8 @@ class ChatSocketDataSource {
   final _conversationUpdatedController =
       StreamController<ChatConversation>.broadcast();
   final _reconnectController = StreamController<void>.broadcast();
+  final _notificationNewController =
+      StreamController<NotificationItem>.broadcast();
 
   Stream<bool> get connectionChanges => _connectionController.stream;
   Stream<ChatMessage> get messageNew => _messageNewController.stream;
@@ -51,6 +56,8 @@ class ChatSocketDataSource {
   Stream<ChatConversation> get conversationUpdated =>
       _conversationUpdatedController.stream;
   Stream<void> get reconnectHooks => _reconnectController.stream;
+  Stream<NotificationItem> get notificationNew =>
+      _notificationNewController.stream;
 
   bool get isConnected => _socket?.connected == true;
   String? get joinedConversationId => _joinedConversationId;
@@ -62,7 +69,7 @@ class ChatSocketDataSource {
       return;
     }
 
-    if (_socket?.connected == true) {
+    if (_socket?.connected == true && _connectedToken == token) {
       debugPrint('[ChatSocket] already connected');
       return;
     }
@@ -90,6 +97,7 @@ class ChatSocketDataSource {
       );
 
       _socket = socket;
+      _connectedToken = token;
       _bindHandlers(socket);
       socket.connect();
     } finally {
@@ -278,6 +286,20 @@ class ChatSocketDataSource {
         debugPrint('[ChatRealtime] conversation:updated parse error $e');
       }
     });
+
+    socket.on('notification:new', (data) {
+      final map = _asMap(data);
+      if (map == null) return;
+      try {
+        final nested = _asMap(map['notification']) ?? map;
+        final item = NotificationModel.fromJson(nested);
+        if (item.id.isEmpty) return;
+        debugPrint('[NotificationDebug] notification:new id=${item.id}');
+        _notificationNewController.add(item);
+      } catch (e) {
+        debugPrint('[NotificationDebug] notification:new parse error $e');
+      }
+    });
   }
 
   void joinConversation(String conversationId, {bool force = false}) {
@@ -346,16 +368,17 @@ class ChatSocketDataSource {
       joinConversation(convId);
     }
 
-    // Live runtime: 3-field payload (with conversationId) returned INVALID_PAYLOAD.
-    // Match REST text body; conversation scope comes from conversation:join.
+    // Live contract requires conversationId on message:send (AsyncAPI).
+    // Room membership still comes from conversation:join.
     final payload = <String, dynamic>{
+      'conversationId': convId.isNotEmpty ? convId : _joinedConversationId,
       'message': text,
       'clientMessageId': clientId,
     };
 
     debugPrint(
       '[ChatSocket] message:send FULL payload=${jsonEncode(payload)} '
-      '(joinedConversationId=$convId)',
+      '(joinedConversationId=${_joinedConversationId})',
     );
     socket.emit('message:send', payload);
   }
@@ -403,6 +426,7 @@ class ChatSocketDataSource {
   }) async {
     final socket = _socket;
     _socket = null;
+    _connectedToken = null;
     if (clearJoined) _joinedConversationId = null;
     if (resetConnectionFlags) {
       _hasConnectedOnce = false;
@@ -430,6 +454,7 @@ class ChatSocketDataSource {
     await _typingController.close();
     await _conversationUpdatedController.close();
     await _reconnectController.close();
+    await _notificationNewController.close();
   }
 
   Map<String, dynamic>? _asMap(dynamic data) {

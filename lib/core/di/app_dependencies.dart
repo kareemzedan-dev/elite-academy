@@ -1,6 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/auth/auth_session_cleanup.dart';
 import 'package:elite_academy/core/network/api_client.dart';
 import 'package:elite_academy/core/network/token_storage.dart';
+import 'package:elite_academy/core/storage/assessment_progress_store.dart';
 import 'package:elite_academy/features/assignment/data/datasources/assignment_remote_data_source.dart';
 import 'package:elite_academy/features/assignment/data/datasources/assignment_remote_data_source_impl.dart';
 import 'package:elite_academy/features/assignment/data/repositories/assignment_repository_impl.dart';
@@ -49,6 +51,9 @@ import 'package:elite_academy/features/chat/data/datasources/chat_socket_data_so
 import 'package:elite_academy/features/chat/data/repositories/chat_repository_impl.dart';
 import 'package:elite_academy/features/chat/domain/repositories/chat_repository.dart';
 import 'package:elite_academy/features/chat/domain/usecases/ensure_chat_conversation_usecase.dart';
+import 'package:elite_academy/features/chat/domain/usecases/ensure_instructor_chat_usecase.dart';
+import 'package:elite_academy/features/chat/domain/usecases/ensure_service_chat_usecase.dart';
+import 'package:elite_academy/features/chat/domain/usecases/get_chat_inbox_usecase.dart';
 import 'package:elite_academy/features/chat/domain/usecases/get_chat_messages_usecase.dart';
 import 'package:elite_academy/features/chat/domain/usecases/mark_chat_read_usecase.dart';
 import 'package:elite_academy/features/chat/domain/usecases/send_chat_message_usecase.dart';
@@ -77,11 +82,13 @@ import 'package:elite_academy/features/learning/domain/usecases/report_lesson_pr
 import 'package:elite_academy/features/notifications/data/datasources/notifications_remote_data_source.dart';
 import 'package:elite_academy/features/notifications/data/datasources/notifications_remote_data_source_impl.dart';
 import 'package:elite_academy/features/notifications/data/repositories/notifications_repository_impl.dart';
+import 'package:elite_academy/features/notifications/data/services/push_notification_service.dart';
 import 'package:elite_academy/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:elite_academy/features/notifications/domain/usecases/get_notifications_usecase.dart';
 import 'package:elite_academy/features/notifications/domain/usecases/get_unread_notifications_count_usecase.dart';
 import 'package:elite_academy/features/notifications/domain/usecases/mark_all_notifications_read_usecase.dart';
 import 'package:elite_academy/features/notifications/domain/usecases/mark_notification_read_usecase.dart';
+import 'package:elite_academy/features/notifications/presentation/cubits/unread_notifications_cubit.dart';
 import 'package:elite_academy/features/orders/data/datasources/orders_remote_data_source.dart';
 import 'package:elite_academy/features/orders/data/datasources/orders_remote_data_source_impl.dart';
 import 'package:elite_academy/features/orders/data/repositories/orders_repository_impl.dart';
@@ -131,6 +138,7 @@ class AppDependencies {
   AppDependencies._({
     required this.tokenStorage,
     required this.apiClient,
+    required this.assessmentProgressStore,
     required this.authRepository,
     required this.catalogRepository,
     required this.profileRepository,
@@ -157,6 +165,7 @@ class AppDependencies {
     required this.guestSessionUseCase,
     required this.getCurrentUserUseCase,
     required this.sessionCubit,
+    required this.authSessionCleanup,
     required this.getCategoriesUseCase,
     required this.getBannersUseCase,
     required this.getCoursesUseCase,
@@ -188,7 +197,12 @@ class AppDependencies {
     required this.markNotificationReadUseCase,
     required this.markAllNotificationsReadUseCase,
     required this.getUnreadNotificationsCountUseCase,
+    required this.pushNotificationService,
+    required this.unreadNotificationsCubit,
     required this.ensureChatConversationUseCase,
+    required this.ensureInstructorChatUseCase,
+    required this.ensureServiceChatUseCase,
+    required this.getChatInboxUseCase,
     required this.getChatMessagesUseCase,
     required this.sendChatMessageUseCase,
     required this.uploadChatAttachmentUseCase,
@@ -216,6 +230,7 @@ class AppDependencies {
 
   final TokenStorage tokenStorage;
   final ApiClient apiClient;
+  final AssessmentProgressStore assessmentProgressStore;
   final AuthRepository authRepository;
   final CatalogRepository catalogRepository;
   final ProfileRepository profileRepository;
@@ -243,6 +258,7 @@ class AppDependencies {
   final GuestSessionUseCase guestSessionUseCase;
   final GetCurrentUserUseCase getCurrentUserUseCase;
   final SessionCubit sessionCubit;
+  final AuthSessionCleanup authSessionCleanup;
   final GetCategoriesUseCase getCategoriesUseCase;
   final GetBannersUseCase getBannersUseCase;
   final GetCoursesUseCase getCoursesUseCase;
@@ -274,7 +290,12 @@ class AppDependencies {
   final MarkNotificationReadUseCase markNotificationReadUseCase;
   final MarkAllNotificationsReadUseCase markAllNotificationsReadUseCase;
   final GetUnreadNotificationsCountUseCase getUnreadNotificationsCountUseCase;
+  final PushNotificationService pushNotificationService;
+  final UnreadNotificationsCubit unreadNotificationsCubit;
   final EnsureChatConversationUseCase ensureChatConversationUseCase;
+  final EnsureInstructorChatUseCase ensureInstructorChatUseCase;
+  final EnsureServiceChatUseCase ensureServiceChatUseCase;
+  final GetChatInboxUseCase getChatInboxUseCase;
   final GetChatMessagesUseCase getChatMessagesUseCase;
   final SendChatMessageUseCase sendChatMessageUseCase;
   final UploadChatAttachmentUseCase uploadChatAttachmentUseCase;
@@ -303,6 +324,8 @@ class AppDependencies {
     final tokenStorage = TokenStorage();
     await tokenStorage.load();
     final apiClient = ApiClient(tokenStorage: tokenStorage);
+    final assessmentProgressStore =
+        AssessmentProgressStore(tokenStorage: tokenStorage);
 
     final AuthRemoteDataSource authRemote = AuthRemoteDataSourceImpl(apiClient);
     final authRepository = AuthRepositoryImpl(
@@ -332,11 +355,6 @@ class AppDependencies {
     final favoritesRepository =
         FavoritesRepositoryImpl(remote: favoritesRemote);
 
-    final NotificationsRemoteDataSource notificationsRemote =
-        NotificationsRemoteDataSourceImpl(apiClient);
-    final notificationsRepository =
-        NotificationsRepositoryImpl(remote: notificationsRemote);
-
     final ChatRemoteDataSource chatRemote = ChatRemoteDataSourceImpl(apiClient);
     final chatSocketDataSource = ChatSocketDataSource(tokenStorage);
     final chatRepository = ChatRepositoryImpl(
@@ -345,6 +363,19 @@ class AppDependencies {
     );
     final chatAudioPlayerService = ChatAudioPlayerService();
     final chatVoiceRecorderService = ChatVoiceRecorderService();
+
+    final NotificationsRemoteDataSource notificationsRemote =
+        NotificationsRemoteDataSourceImpl(apiClient, tokenStorage);
+    final notificationsRepository = NotificationsRepositoryImpl(
+      remote: notificationsRemote,
+      socket: chatSocketDataSource,
+    );
+    final pushNotificationService = PushNotificationService(
+      authRepository: authRepository,
+      tokenStorage: tokenStorage,
+    );
+    final getUnreadNotificationsCountUseCase =
+        GetUnreadNotificationsCountUseCase(notificationsRepository);
 
     final OrdersRemoteDataSource ordersRemote =
         OrdersRemoteDataSourceImpl(apiClient);
@@ -356,11 +387,16 @@ class AppDependencies {
 
     final AssignmentRemoteDataSource assignmentRemote =
         AssignmentRemoteDataSourceImpl(apiClient);
-    final assignmentRepository =
-        AssignmentRepositoryImpl(remote: assignmentRemote);
+    final assignmentRepository = AssignmentRepositoryImpl(
+      remote: assignmentRemote,
+      progressStore: assessmentProgressStore,
+    );
 
     final QuizRemoteDataSource quizRemote = QuizRemoteDataSourceImpl(apiClient);
-    final quizRepository = QuizRepositoryImpl(remote: quizRemote);
+    final quizRepository = QuizRepositoryImpl(
+      remote: quizRemote,
+      progressStore: assessmentProgressStore,
+    );
 
     final CertificatesRemoteDataSource certificatesRemote =
         CertificatesRemoteDataSourceImpl(apiClient);
@@ -372,9 +408,31 @@ class AppDependencies {
     final InstructorRepository instructorRepository =
         InstructorRepositoryImpl(remote: instructorRemote);
 
+    final logoutUseCase = LogoutUseCase(authRepository);
+    final sessionCubit = SessionCubit(
+      getCurrentUserUseCase: getCurrentUserUseCase,
+      tokenStorage: tokenStorage,
+    );
+    final unreadNotificationsCubit = UnreadNotificationsCubit(
+      getUnreadCountUseCase: getUnreadNotificationsCountUseCase,
+      sessionCubit: sessionCubit,
+      notificationsRepository: notificationsRepository,
+      chatRepository: chatRepository,
+      pushNotificationService: pushNotificationService,
+    );
+    final authSessionCleanup = AuthSessionCleanup(
+      tokenStorage: tokenStorage,
+      sessionCubit: sessionCubit,
+      chatRepository: chatRepository,
+      pushNotificationService: pushNotificationService,
+      logoutUseCase: logoutUseCase,
+    );
+    apiClient.setUnauthorizedHandler(authSessionCleanup.handleUnauthorized);
+
     return AppDependencies._(
       tokenStorage: tokenStorage,
       apiClient: apiClient,
+      assessmentProgressStore: assessmentProgressStore,
       authRepository: authRepository,
       catalogRepository: catalogRepository,
       profileRepository: profileRepository,
@@ -397,13 +455,11 @@ class AppDependencies {
       verifyOtpUseCase: VerifyOtpUseCase(authRepository),
       resendOtpUseCase: ResendOtpUseCase(authRepository),
       resetPasswordUseCase: ResetPasswordUseCase(authRepository),
-      logoutUseCase: LogoutUseCase(authRepository),
+      logoutUseCase: logoutUseCase,
       guestSessionUseCase: GuestSessionUseCase(authRepository),
       getCurrentUserUseCase: getCurrentUserUseCase,
-      sessionCubit: SessionCubit(
-        getCurrentUserUseCase: getCurrentUserUseCase,
-        tokenStorage: tokenStorage,
-      ),
+      sessionCubit: sessionCubit,
+      authSessionCleanup: authSessionCleanup,
       getCategoriesUseCase: GetCategoriesUseCase(catalogRepository),
       getBannersUseCase: GetBannersUseCase(catalogRepository),
       getCoursesUseCase: GetCoursesUseCase(catalogRepository),
@@ -442,10 +498,14 @@ class AppDependencies {
           MarkNotificationReadUseCase(notificationsRepository),
       markAllNotificationsReadUseCase:
           MarkAllNotificationsReadUseCase(notificationsRepository),
-      getUnreadNotificationsCountUseCase:
-          GetUnreadNotificationsCountUseCase(notificationsRepository),
+      getUnreadNotificationsCountUseCase: getUnreadNotificationsCountUseCase,
+      pushNotificationService: pushNotificationService,
+      unreadNotificationsCubit: unreadNotificationsCubit,
       ensureChatConversationUseCase:
           EnsureChatConversationUseCase(chatRepository),
+      ensureInstructorChatUseCase: EnsureInstructorChatUseCase(chatRepository),
+      ensureServiceChatUseCase: EnsureServiceChatUseCase(chatRepository),
+      getChatInboxUseCase: GetChatInboxUseCase(chatRepository),
       getChatMessagesUseCase: GetChatMessagesUseCase(chatRepository),
       sendChatMessageUseCase: SendChatMessageUseCase(chatRepository),
       uploadChatAttachmentUseCase:
@@ -482,6 +542,9 @@ class AppDependencies {
   List<RepositoryProvider<dynamic>> repositoryProviders() {
     return [
       RepositoryProvider<TokenStorage>.value(value: tokenStorage),
+      RepositoryProvider<AssessmentProgressStore>.value(
+        value: assessmentProgressStore,
+      ),
       RepositoryProvider<ApiClient>.value(value: apiClient),
       RepositoryProvider<AuthRepository>.value(value: authRepository),
       RepositoryProvider<CatalogRepository>.value(value: catalogRepository),
@@ -491,6 +554,9 @@ class AppDependencies {
       RepositoryProvider<FavoritesRepository>.value(value: favoritesRepository),
       RepositoryProvider<NotificationsRepository>.value(
         value: notificationsRepository,
+      ),
+      RepositoryProvider<PushNotificationService>.value(
+        value: pushNotificationService,
       ),
       RepositoryProvider<ChatRepository>.value(value: chatRepository),
       RepositoryProvider<ChatSocketDataSource>.value(
@@ -522,6 +588,7 @@ class AppDependencies {
         value: resetPasswordUseCase,
       ),
       RepositoryProvider<LogoutUseCase>.value(value: logoutUseCase),
+      RepositoryProvider<AuthSessionCleanup>.value(value: authSessionCleanup),
       RepositoryProvider<GuestSessionUseCase>.value(value: guestSessionUseCase),
       RepositoryProvider<GetCurrentUserUseCase>.value(
         value: getCurrentUserUseCase,
@@ -605,6 +672,15 @@ class AppDependencies {
       ),
       RepositoryProvider<EnsureChatConversationUseCase>.value(
         value: ensureChatConversationUseCase,
+      ),
+      RepositoryProvider<EnsureInstructorChatUseCase>.value(
+        value: ensureInstructorChatUseCase,
+      ),
+      RepositoryProvider<EnsureServiceChatUseCase>.value(
+        value: ensureServiceChatUseCase,
+      ),
+      RepositoryProvider<GetChatInboxUseCase>.value(
+        value: getChatInboxUseCase,
       ),
       RepositoryProvider<GetChatMessagesUseCase>.value(
         value: getChatMessagesUseCase,

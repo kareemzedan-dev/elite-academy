@@ -11,7 +11,7 @@ import 'package:elite_academy/core/widgets/feature_sheet_scaffold.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 import 'package:elite_academy/features/quiz/domain/entities/quiz_data.dart';
 import 'package:elite_academy/features/quiz/presentation/cubits/quiz_cubit.dart';
-import 'package:elite_academy/features/quiz/presentation/views/course_completion_view.dart';
+import 'package:elite_academy/features/quiz/presentation/quiz_navigation.dart';
 
 class QuizReviewView extends StatelessWidget {
   const QuizReviewView({super.key});
@@ -39,13 +39,7 @@ class QuizReviewView extends StatelessWidget {
           child: PrimaryButton(
             label: context.tr('quiz_continue_next_lesson'),
             showForwardIcon: true,
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const CourseCompletionView(),
-                ),
-              );
-            },
+            onPressed: () => popQuizToCourse(context, extraPops: 1),
           ),
         ),
       ),
@@ -87,15 +81,26 @@ class _ReviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isCorrect = item.isCorrect;
-    final bg = isCorrect
-        ? (context.isDarkMode
-            ? ColorsManager.success.withValues(alpha: 0.15)
-            : const Color(0xFFEAF8F0))
-        : (context.isDarkMode
-            ? ColorsManager.error.withValues(alpha: 0.15)
-            : const Color(0xFFFDECEC));
-    final border = isCorrect ? ColorsManager.success : ColorsManager.error;
-    final answerColor = isCorrect ? ColorsManager.success : ColorsManager.error;
+    final hasCorrectness = item.hasCorrectness;
+    final bg = !hasCorrectness
+        ? (context.isDarkMode ? colors.surface : ColorsManager.white)
+        : isCorrect!
+            ? (context.isDarkMode
+                ? ColorsManager.success.withValues(alpha: 0.15)
+                : const Color(0xFFEAF8F0))
+            : (context.isDarkMode
+                ? ColorsManager.error.withValues(alpha: 0.15)
+                : const Color(0xFFFDECEC));
+    final border = !hasCorrectness
+        ? colors.divider
+        : isCorrect!
+            ? ColorsManager.success
+            : ColorsManager.error;
+    final answerColor = !hasCorrectness
+        ? colors.onSurface
+        : isCorrect!
+            ? ColorsManager.success
+            : ColorsManager.error;
 
     return Container(
       width: double.infinity,
@@ -108,31 +113,34 @@ class _ReviewCard extends StatelessWidget {
       child: Stack(
         children: [
           // Status icon stays on the physical top-left (matches reference).
-          Positioned(
-            top: 0,
-            left: 0,
-            child: Container(
-              width: AppSizes.w(22),
-              height: AppSizes.w(22),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: border,
-                shape: BoxShape.circle,
-              ),
-              child: AppIcon(
-                isCorrect ? Icons.check_rounded : Icons.close_rounded,
-                size: AppSizes.sp14,
-                color: ColorsManager.white,
+          if (hasCorrectness)
+            Positioned(
+              top: 0,
+              left: 0,
+              child: Container(
+                width: AppSizes.w(22),
+                height: AppSizes.w(22),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: border,
+                  shape: BoxShape.circle,
+                ),
+                child: AppIcon(
+                  isCorrect! ? Icons.check_rounded : Icons.close_rounded,
+                  size: AppSizes.sp14,
+                  color: ColorsManager.white,
+                ),
               ),
             ),
-          ),
           Padding(
             padding: EdgeInsetsDirectional.only(end: AppSizes.p4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: EdgeInsetsDirectional.only(start: AppSizes.w(28)),
+                  padding: EdgeInsetsDirectional.only(
+                    start: hasCorrectness ? AppSizes.w(28) : 0,
+                  ),
                   child: Text(
                     context.tr(
                       'quiz_review_question_label',
@@ -160,7 +168,9 @@ class _ReviewCard extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (!isCorrect) ...[
+                if (hasCorrectness &&
+                    isCorrect == false &&
+                    item.correctAnswerKey.isNotEmpty) ...[
                   SizedBox(height: AppSizes.h4),
                   Text(
                     context.tr(

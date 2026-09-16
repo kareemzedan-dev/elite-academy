@@ -12,6 +12,7 @@ import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_asset_icon.dart';
+import 'package:elite_academy/core/widgets/developed_by_link.dart';
 import 'package:elite_academy/features/splash/presentation/cubits/splash_cubit.dart';
 import 'package:elite_academy/features/splash/presentation/cubits/splash_state.dart';
 
@@ -291,34 +292,36 @@ class _DevelopedByChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: AppSizes.p16,
-      ),
-      decoration: BoxDecoration(
-        color: const Color(0xFF121820).withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(AppSizes.rFull),
-        border: Border.all(
-          color: ColorsManager.white.withValues(alpha: 0.55),
-          width: AppSizes.w(1),
+    return DevelopedByLink(
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSizes.p16,
         ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            'profile_developed_by'.tr(),
-            style: StylesManager.subtitleRegular(ColorsManager.white).copyWith(
-              fontSize: AppSizes.sp12,
-              fontWeight: FontWeight.bold,
+        decoration: BoxDecoration(
+          color: const Color(0xFF121820).withValues(alpha: 0.72),
+          borderRadius: BorderRadius.circular(AppSizes.rFull),
+          border: Border.all(
+            color: ColorsManager.white.withValues(alpha: 0.55),
+            width: AppSizes.w(1),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'profile_developed_by'.tr(),
+              style: StylesManager.subtitleRegular(ColorsManager.white).copyWith(
+                fontSize: AppSizes.sp12,
+                fontWeight: FontWeight.bold,
+              ),
             ),
-          ),
-          SizedBox(width: AppSizes.p10),
-          AppAssetIcon(
-            AssetsManager.biznaLogo,
-            size: AppSizes.w(30),
-          ),
-        ],
+            SizedBox(width: AppSizes.p10),
+            AppAssetIcon(
+              AssetsManager.biznaLogo,
+              size: AppSizes.w(30),
+            ),
+          ],
+        ),
       ),
     );
   }

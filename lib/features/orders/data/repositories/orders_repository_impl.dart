@@ -3,6 +3,7 @@ import 'package:elite_academy/core/error/failures.dart';
 import 'package:elite_academy/core/error/result.dart';
 import 'package:elite_academy/core/network/api_client.dart';
 import 'package:elite_academy/features/orders/data/datasources/orders_remote_data_source.dart';
+import 'package:elite_academy/features/orders/domain/entities/order_create_file.dart';
 import 'package:elite_academy/features/orders/domain/entities/order_item.dart';
 import 'package:elite_academy/features/orders/domain/repositories/orders_repository.dart';
 
@@ -44,6 +45,7 @@ class OrdersRepositoryImpl implements OrdersRepository {
     String? serviceId,
     Map<String, dynamic>? requestFields,
     String? couponCode,
+    OrderCreateFile? attachment,
   }) async {
     try {
       return Success(
@@ -53,6 +55,7 @@ class OrdersRepositoryImpl implements OrdersRepository {
           serviceId: serviceId,
           requestFields: requestFields,
           couponCode: couponCode,
+          attachment: attachment,
         ),
       );
     } on ApiException catch (e) {

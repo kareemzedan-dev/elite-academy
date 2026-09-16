@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:elite_academy/core/error/failures.dart';
 import 'package:elite_academy/core/error/result.dart';
 import 'package:elite_academy/core/network/api_client.dart';
@@ -5,6 +6,7 @@ import 'package:elite_academy/features/chat/data/datasources/chat_remote_data_so
 import 'package:elite_academy/features/chat/data/datasources/chat_socket_data_source.dart';
 import 'package:elite_academy/features/chat/domain/entities/chat_conversation.dart';
 import 'package:elite_academy/features/chat/domain/entities/chat_message.dart';
+import 'package:elite_academy/features/chat/domain/entities/chat_thread_target.dart';
 import 'package:elite_academy/features/chat/domain/repositories/chat_repository.dart';
 
 class ChatRepositoryImpl implements ChatRepository {
@@ -18,9 +20,73 @@ class ChatRepositoryImpl implements ChatRepository {
   final ChatSocketDataSource _socket;
 
   @override
-  Future<Result<ChatConversation>> ensureConversation() async {
+  Future<Result<ChatConversation>> ensureSupportConversation() async {
     try {
-      return Success(await _remote.getConversation());
+      return Success(await _remote.getSupportConversation());
+    } on ApiException catch (e) {
+      return Err(e.failure);
+    } catch (e) {
+      return Err(UnknownFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Result<ChatConversation>> ensureInstructorConversation({
+    required String instructorId,
+    required String courseId,
+  }) async {
+    try {
+      return Success(
+        await _remote.ensureInstructorConversation(
+          instructorId: instructorId,
+          courseId: courseId,
+        ),
+      );
+    } on ApiException catch (e) {
+      return Err(e.failure);
+    } catch (e) {
+      return Err(UnknownFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Result<ChatConversation>> ensureServiceConversation({
+    required String orderId,
+  }) async {
+    try {
+      return Success(
+        await _remote.ensureServiceConversation(orderId: orderId),
+      );
+    } on ApiException catch (e) {
+      return Err(e.failure);
+    } catch (e) {
+      return Err(UnknownFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Result<ChatInbox>> getInbox() async {
+    try {
+      ChatConversation? support;
+      try {
+        support = await _remote.getSupportConversation();
+      } on ApiException catch (e) {
+        debugPrint('[ChatInbox] support conversation unavailable: ${e.failure}');
+      }
+
+      final instructor = (await _remote.listInstructorConversations())
+          .map((c) => c.copyWith(type: ChatConversationType.instructor))
+          .toList();
+      final service = (await _remote.listServiceConversations())
+          .map((c) => c.copyWith(type: ChatConversationType.service))
+          .toList();
+      return Success(
+        ChatInbox(
+          support: support?.copyWith(type: ChatConversationType.support),
+          instructor: instructor,
+          service: service,
+        ),
+      );
     } on ApiException catch (e) {
       return Err(e.failure);
     } catch (e) {
@@ -30,11 +96,18 @@ class ChatRepositoryImpl implements ChatRepository {
 
   @override
   Future<Result<ChatMessagesPage>> getMessages({
+    required ChatConversationType type,
+    String? conversationId,
     String? cursor,
     int limit = 50,
   }) async {
     try {
-      final page = await _remote.getMessages(cursor: cursor, limit: limit);
+      final page = await _remote.getMessages(
+        type: type,
+        conversationId: conversationId,
+        cursor: cursor,
+        limit: limit,
+      );
       return Success(
         ChatMessagesPage(
           items: page.items,
@@ -51,12 +124,16 @@ class ChatRepositoryImpl implements ChatRepository {
 
   @override
   Future<Result<ChatMessage>> sendMessage({
+    required ChatConversationType type,
+    String? conversationId,
     required String message,
     required String clientMessageId,
   }) async {
     try {
       return Success(
         await _remote.sendMessage(
+          type: type,
+          conversationId: conversationId,
           message: message,
           clientMessageId: clientMessageId,
         ),
@@ -80,9 +157,19 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
-  Future<Result<int>> markRead({String? upToMessageId}) async {
+  Future<Result<int>> markRead({
+    required ChatConversationType type,
+    String? conversationId,
+    String? upToMessageId,
+  }) async {
     try {
-      return Success(await _remote.markRead(upToMessageId: upToMessageId));
+      return Success(
+        await _remote.markRead(
+          type: type,
+          conversationId: conversationId,
+          upToMessageId: upToMessageId,
+        ),
+      );
     } on ApiException catch (e) {
       return Err(e.failure);
     } catch (e) {

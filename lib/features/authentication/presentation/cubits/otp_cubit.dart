@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/error/failures.dart';
+import 'package:elite_academy/core/network/token_storage.dart';
+import 'package:elite_academy/features/authentication/domain/usecases/login_usecase.dart';
 import 'package:elite_academy/features/authentication/domain/usecases/resend_otp_usecase.dart';
 import 'package:elite_academy/features/authentication/domain/usecases/verify_otp_usecase.dart';
 import 'package:elite_academy/features/authentication/presentation/cubits/auth_form_states.dart';
@@ -13,15 +16,26 @@ class OtpCubit extends Cubit<OtpState> {
     required OtpFlow flow,
     required VerifyOtpUseCase verifyOtpUseCase,
     required ResendOtpUseCase resendOtpUseCase,
-  })  : _verifyOtpUseCase = verifyOtpUseCase,
-        _resendOtpUseCase = resendOtpUseCase,
-        super(OtpState(email: email, flow: flow)) {
+    required LoginUseCase loginUseCase,
+    required TokenStorage tokenStorage,
+    String? password,
+  }) : _verifyOtpUseCase = verifyOtpUseCase,
+       _resendOtpUseCase = resendOtpUseCase,
+       _loginUseCase = loginUseCase,
+       _tokenStorage = tokenStorage,
+       _password = password,
+       super(OtpState(email: email, flow: flow)) {
     _startTimer();
   }
 
   final VerifyOtpUseCase _verifyOtpUseCase;
   final ResendOtpUseCase _resendOtpUseCase;
+  final LoginUseCase _loginUseCase;
+  final TokenStorage _tokenStorage;
+  final String? _password;
   Timer? _timer;
+
+  bool get _hasStudentToken => _tokenStorage.hasToken && !_tokenStorage.isGuest;
 
   void onCodeChanged(String value) {
     emit(state.copyWith(code: value));
@@ -66,17 +80,58 @@ class OtpCubit extends Cubit<OtpState> {
       code: state.code,
     );
 
-    return result.fold(
-      onFailure: (failure) {
-        emit(state.copyWith(status: AuthStatus.error, failure: failure));
+    final failure = result.failureOrNull;
+    if (failure != null) {
+      emit(state.copyWith(status: AuthStatus.error, failure: failure));
+      return false;
+    }
+
+    final otpResult = result.dataOrNull!;
+    if (state.flow != OtpFlow.register) {
+      emit(
+        state.copyWith(
+          status: AuthStatus.success,
+          resetToken: otpResult.resetToken,
+          user: otpResult.user,
+          clearFailure: true,
+        ),
+      );
+      return true;
+    }
+
+    if (_hasStudentToken) {
+      emit(
+        state.copyWith(
+          status: AuthStatus.success,
+          user: otpResult.user,
+          clearFailure: true,
+        ),
+      );
+      return true;
+    }
+
+    final password = _password ?? '';
+    if (password.isEmpty) {
+      emit(
+        state.copyWith(
+          status: AuthStatus.error,
+          failure: const UnauthorizedFailure(),
+        ),
+      );
+      return false;
+    }
+
+    final login = await _loginUseCase(email: state.email, password: password);
+    return login.fold(
+      onFailure: (loginFailure) {
+        emit(state.copyWith(status: AuthStatus.error, failure: loginFailure));
         return false;
       },
-      onSuccess: (otpResult) {
+      onSuccess: (session) {
         emit(
           state.copyWith(
             status: AuthStatus.success,
-            resetToken: otpResult.resetToken,
-            user: otpResult.user,
+            user: session.user ?? otpResult.user,
             clearFailure: true,
           ),
         );

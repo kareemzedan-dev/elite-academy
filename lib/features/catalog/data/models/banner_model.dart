@@ -27,6 +27,21 @@ class BannerModel extends BannerEntity {
     if (raw is Map) {
       return CouponModel.fromJson(Map<String, dynamic>.from(raw));
     }
+    if (raw is String) {
+      final id = raw.trim();
+      if (id.isEmpty) return null;
+      // Id-only payload: cannot invent targetType / destination.
+      return CouponModel(
+        id: id,
+        code: '',
+        discountType: '',
+        discountValue: 0,
+        targetType: '',
+        startDate: '',
+        endDate: '',
+        isActive: true,
+      );
+    }
     return null;
   }
 

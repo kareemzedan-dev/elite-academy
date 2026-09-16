@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:elite_academy/core/error/failures.dart';
+import 'package:elite_academy/core/utils/pull_to_refresh.dart';
 import 'package:elite_academy/features/assignment/domain/entities/assignment_models.dart';
 import 'package:elite_academy/features/assignment/domain/usecases/get_assignment_usecase.dart';
 import 'package:elite_academy/features/assignment/domain/usecases/submit_assignment_usecase.dart';
@@ -71,6 +75,8 @@ class AssignmentCubit extends Cubit<AssignmentState> {
 
   final GetAssignmentUseCase _getAssignmentUseCase;
   final SubmitAssignmentUseCase _submitAssignmentUseCase;
+  bool _refreshing = false;
+  bool _submitInFlight = false;
 
   Future<void> load() async {
     final id = state.assignmentId;
@@ -86,33 +92,79 @@ class AssignmentCubit extends Cubit<AssignmentState> {
       loadStatus: AssignmentLoadStatus.loading,
       clearFailure: true,
     ));
+    await _fetchAssignment(id, silent: false);
+  }
 
+  Future<void> refresh() {
+    return runPullToRefresh(
+      screen: 'Assignment',
+      isBusy: () => _refreshing,
+      setBusy: (busy) => _refreshing = busy,
+      action: () async {
+        final id = state.assignmentId;
+        if (id == null || id.isEmpty) {
+          debugPrint('[PullToRefresh][Assignment] failed: Missing assignment id');
+          return false;
+        }
+        if (state.loadStatus == AssignmentLoadStatus.submitting) {
+          return true;
+        }
+        return _fetchAssignment(id, silent: true);
+      },
+    );
+  }
+
+  Future<bool> _fetchAssignment(String id, {required bool silent}) async {
     final result = await _getAssignmentUseCase(id);
-    result.fold(
-      onFailure: (failure) => emit(state.copyWith(
-        loadStatus: AssignmentLoadStatus.error,
-        failure: failure,
-      )),
-      onSuccess: (model) => emit(state.copyWith(
-        loadStatus: AssignmentLoadStatus.loaded,
-        data: model.data,
-        status: model.status,
-        file: model.file,
-      )),
+    return result.fold(
+      onFailure: (failure) {
+        if (silent) {
+          debugPrint('[PullToRefresh][Assignment] failed: $failure');
+          return false;
+        }
+        emit(state.copyWith(
+          loadStatus: AssignmentLoadStatus.error,
+          failure: failure,
+        ));
+        return false;
+      },
+      onSuccess: (model) {
+        emit(state.copyWith(
+          loadStatus: AssignmentLoadStatus.loaded,
+          data: model.data,
+          status: model.status,
+          file: silent && state.file != null ? state.file : model.file,
+          clearFailure: true,
+        ));
+        return true;
+      },
     );
   }
 
   Future<void> pickFile() async {
     try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 90,
+      final picked = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf', 'png', 'jpg', 'jpeg'],
       );
-      if (picked == null) return;
+      if (picked?.path == null) return;
+      const maxBytes = 20 * 1024 * 1024;
+      final fileSize = File(picked!.path!).lengthSync();
+      if (fileSize > maxBytes) {
+        emit(
+          state.copyWith(
+            failure: const ValidationFailure(
+              message: 'assignment_file_too_large',
+              fieldErrors: {'file': 'assignment_file_too_large'},
+            ),
+          ),
+        );
+        return;
+      }
       emit(
         state.copyWith(
           file: AssignmentFile(name: picked.name, path: picked.path),
+          clearFailure: true,
         ),
       );
     } catch (_) {
@@ -137,8 +189,17 @@ class AssignmentCubit extends Cubit<AssignmentState> {
     final id = state.assignmentId;
     final file = state.file;
     if (id == null || file?.path == null) return;
+    if (_submitInFlight ||
+        state.loadStatus == AssignmentLoadStatus.submitting) {
+      return;
+    }
+    if (state.status == AssignmentStatus.graded) return;
 
-    emit(state.copyWith(loadStatus: AssignmentLoadStatus.submitting));
+    _submitInFlight = true;
+    emit(state.copyWith(
+      loadStatus: AssignmentLoadStatus.submitting,
+      clearFailure: true,
+    ));
 
     final formData = FormData.fromMap({
       'file': await MultipartFile.fromFile(
@@ -149,16 +210,22 @@ class AssignmentCubit extends Cubit<AssignmentState> {
 
     final result = await _submitAssignmentUseCase(id: id, formData: formData);
     result.fold(
-      onFailure: (failure) => emit(state.copyWith(
-        loadStatus: AssignmentLoadStatus.loaded,
-        failure: failure,
-      )),
-      onSuccess: (model) => emit(state.copyWith(
-        loadStatus: AssignmentLoadStatus.loaded,
-        data: model.data,
-        status: AssignmentStatus.submitted,
-        file: model.file ?? file,
-      )),
+      onFailure: (failure) {
+        _submitInFlight = false;
+        emit(state.copyWith(
+          loadStatus: AssignmentLoadStatus.loaded,
+          failure: failure,
+        ));
+      },
+      onSuccess: (model) {
+        _submitInFlight = false;
+        emit(state.copyWith(
+          loadStatus: AssignmentLoadStatus.loaded,
+          data: model.data,
+          status: AssignmentStatus.submitted,
+          file: model.file ?? file,
+        ));
+      },
     );
   }
 

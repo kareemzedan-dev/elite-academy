@@ -43,8 +43,8 @@ final class CertificateVerifyError extends CertificateVerifyState {
 class CertificateVerifyCubit extends Cubit<CertificateVerifyState> {
   CertificateVerifyCubit({
     required VerifyCertificateUseCase verifyCertificateUseCase,
-  })  : _verifyCertificateUseCase = verifyCertificateUseCase,
-        super(const CertificateVerifyInitial());
+  }) : _verifyCertificateUseCase = verifyCertificateUseCase,
+       super(const CertificateVerifyInitial());
 
   final VerifyCertificateUseCase _verifyCertificateUseCase;
 
@@ -53,7 +53,9 @@ class CertificateVerifyCubit extends Cubit<CertificateVerifyState> {
     if (trimmed.isEmpty) {
       emit(
         const CertificateVerifyError(
-          failure: UnknownFailure(message: 'certificate_verify_number_required'),
+          failure: UnknownFailure(
+            message: 'certificate_verify_number_required',
+          ),
         ),
       );
       return;

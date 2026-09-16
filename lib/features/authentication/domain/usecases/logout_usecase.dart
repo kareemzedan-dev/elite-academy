@@ -5,5 +5,6 @@ class LogoutUseCase {
   LogoutUseCase(this._repository);
   final AuthRepository _repository;
 
-  Future<Result<void>> call() => _repository.logout();
+  Future<Result<void>> call({String? deviceToken}) =>
+      _repository.logout(deviceToken: deviceToken);
 }

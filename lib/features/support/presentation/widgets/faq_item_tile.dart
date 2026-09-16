@@ -29,8 +29,8 @@ class FaqItemTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: expanded
             ? (isDark
-                ? colors.tileSelectedBackground
-                : ColorsManager.otpActiveFill)
+                  ? colors.tileSelectedBackground
+                  : ColorsManager.otpActiveFill)
             : (isDark ? colors.surface : ColorsManager.white),
         borderRadius: BorderRadius.circular(AppSizes.r16),
         border: Border.all(
@@ -49,15 +49,16 @@ class FaqItemTile extends StatelessWidget {
                   Expanded(
                     child: Text(
                       item.questionKey.trOrRaw(),
-                      style: StylesManager.languageLabel(
-                        expanded
-                            ? ColorsManager.otpActiveBorder
-                            : colors.onSurface,
-                      ).copyWith(
-                        fontSize: AppSizes.sp14,
-                        fontWeight: FontWeight.w700,
-                        height: 1.35,
-                      ),
+                      style:
+                          StylesManager.languageLabel(
+                            expanded
+                                ? ColorsManager.otpActiveBorder
+                                : colors.onSurface,
+                          ).copyWith(
+                            fontSize: AppSizes.sp14,
+                            fontWeight: FontWeight.w700,
+                            height: 1.35,
+                          ),
                     ),
                   ),
                   SizedBox(width: AppSizes.p8),
@@ -88,11 +89,9 @@ class FaqItemTile extends StatelessWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: Text(
                     item.answerKey.trOrRaw(),
-                    style: StylesManager.subtitleRegular(colors.subtitle)
-                        .copyWith(
-                      fontSize: AppSizes.sp13,
-                      height: 1.55,
-                    ),
+                    style: StylesManager.subtitleRegular(
+                      colors.subtitle,
+                    ).copyWith(fontSize: AppSizes.sp13, height: 1.55),
                   ),
                 ),
               ],

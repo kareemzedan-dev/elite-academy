@@ -78,7 +78,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
     phoneController = TextEditingController(text: user.phoneNumber ?? '');
     universityController = TextEditingController(text: user.university ?? '');
     specializationController = TextEditingController(text: user.major ?? '');
-    phoneCountryCode = user.phoneCountryCode ?? '+966';
+    phoneCountryCode = user.phoneCountryCode ?? '+962';
   }
 
   final UpdateProfileUseCase _updateProfileUseCase;

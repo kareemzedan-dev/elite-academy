@@ -212,16 +212,15 @@ class _LessonRow extends StatelessWidget {
     final isDark = context.isDarkMode;
 
  
-    final Widget startIcon;
+    final Widget? startIcon;
     final Widget endIcon;
 
     switch (lesson.type) {
       case LessonType.video:
-        // Play glyph points right in both RTL and LTR (asset not mirrored).
-        startIcon = const _NavyCircleIcon(AssetsManager.playFillIcon);
+        startIcon = null;
         endIcon = const _NavyCircleIcon(AssetsManager.playFillIcon);
       case LessonType.locked:
-        startIcon = const _NavyCircleIcon(AssetsManager.playFillIcon);
+        startIcon = null;
         endIcon = const _NavyCircleIcon(AssetsManager.lockIcon);
       case LessonType.pdf:
         // PDF asset has top-right fold; do not mirror in RTL.
@@ -249,8 +248,10 @@ class _LessonRow extends StatelessWidget {
           ),
           child: Row(
             children: [
-              startIcon,
-              SizedBox(width: AppSizes.p10),
+              if (startIcon != null) ...[
+                startIcon,
+                SizedBox(width: AppSizes.p10),
+              ],
               Expanded(
                 child: Row(
                   children: [
@@ -291,7 +292,7 @@ class _LessonRow extends StatelessWidget {
                     if (lesson.durationKey != null) ...[
                       SizedBox(width: AppSizes.p8),
                       Text(
-                        context.displayText(lesson.durationKey!),
+                        _lessonDurationLabel(context, lesson.durationKey),
                         style: StylesManager.subtitleRegular(_durationGold)
                             .copyWith(
                           fontSize: AppSizes.sp11,
@@ -309,6 +310,16 @@ class _LessonRow extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _lessonDurationLabel(BuildContext context, String? durationKey) {
+    if (durationKey == null || durationKey.isEmpty) return '';
+    final match = RegExp(r'^(\d+)\s*(min|minutes)?$', caseSensitive: false)
+        .firstMatch(durationKey.trim());
+    if (match != null) {
+      return context.minutesLabel(int.parse(match.group(1)!));
+    }
+    return context.displayText(durationKey);
   }
 }
 

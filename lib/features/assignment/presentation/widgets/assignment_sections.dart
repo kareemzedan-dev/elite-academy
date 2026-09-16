@@ -122,11 +122,11 @@ class AssignmentSubmittedSection extends StatelessWidget {
   const AssignmentSubmittedSection({
     super.key,
     required this.file,
-    required this.onOpenResult,
+    this.submittedAtLabel,
   });
 
   final AssignmentFile file;
-  final VoidCallback onOpenResult;
+  final String? submittedAtLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +137,7 @@ class AssignmentSubmittedSection extends StatelessWidget {
       children: [
         AssignmentSubmissionCard(
           file: file,
-          onTap: onOpenResult,
+          submittedAtLabel: submittedAtLabel,
         ),
         SizedBox(height: AppSizes.h16),
         Text(

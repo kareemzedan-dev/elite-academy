@@ -1,4 +1,5 @@
 import 'package:elite_academy/features/learning/domain/entities/lesson_entity.dart';
+import 'package:elite_academy/features/lesson_player/domain/lesson_playback_resolver.dart';
 
 class LessonAttachmentModel extends LessonAttachmentEntity {
   const LessonAttachmentModel({
@@ -100,6 +101,7 @@ class LessonModel extends LessonEntity {
     super.playbackToken,
     super.playbackExpires,
     super.embedUrl,
+    super.thumbnailUrl,
     super.aboutText,
     super.locked,
     super.isCompleted,
@@ -107,6 +109,8 @@ class LessonModel extends LessonEntity {
     super.attachments,
     super.notes,
     super.questions,
+    super.quizId,
+    super.assignmentId,
   });
 
   factory LessonModel.fromJson(Map<String, dynamic> json) {
@@ -160,6 +164,7 @@ class LessonModel extends LessonEntity {
         json['videoUrl'] ??
             json['video_url'] ??
             videoMap?['signedPlaylistUrl'] ??
+            videoMap?['playlistUrl'] ??
             videoMap?['url'],
       ),
       bunnyVideoId: _asOptionalString(
@@ -203,6 +208,7 @@ class LessonModel extends LessonEntity {
             json['bunnyEmbedUrl'] ??
             bunnyMap?['embedUrl'],
       ),
+      thumbnailUrl: parseLessonThumbnailFromMap(json),
       aboutText: json['aboutText']?.toString(),
       locked: json['locked'] == true,
       isCompleted: _readIsCompleted(json),
@@ -210,6 +216,8 @@ class LessonModel extends LessonEntity {
       attachments: attachments,
       notes: notes,
       questions: questions,
+      quizId: _nullableId(json['quizId']),
+      assignmentId: _nullableId(json['assignmentId']),
     );
   }
 }
@@ -253,6 +261,16 @@ String? _asVideoUrl(dynamic value) {
   final trimmed = value.toString().trim();
   if (trimmed.isEmpty || trimmed.toLowerCase() == 'null') return null;
   return trimmed;
+}
+
+String? _nullableId(dynamic value) {
+  if (value == null) return null;
+  if (value is Map) {
+    return _nullableId(
+      value[r'$oid'] ?? value['_id'] ?? value['id'] ?? value['oid'],
+    );
+  }
+  return _asOptionalString(value);
 }
 
 String? _asOptionalString(dynamic value) {

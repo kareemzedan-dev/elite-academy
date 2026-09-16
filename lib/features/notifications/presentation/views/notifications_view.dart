@@ -7,11 +7,17 @@ import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/app_icon.dart';
+import 'package:elite_academy/core/widgets/app_pull_refresh.dart';
 import 'package:elite_academy/core/widgets/shimmer/shimmer_skeletons.dart';
+import 'package:elite_academy/features/notifications/domain/entities/notification_item.dart';
 import 'package:elite_academy/features/notifications/domain/usecases/get_notifications_usecase.dart';
 import 'package:elite_academy/features/notifications/domain/usecases/mark_all_notifications_read_usecase.dart';
 import 'package:elite_academy/features/notifications/domain/usecases/mark_notification_read_usecase.dart';
+import 'package:elite_academy/features/notifications/data/services/push_notification_service.dart';
+import 'package:elite_academy/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:elite_academy/features/notifications/presentation/cubits/notifications_cubit.dart';
+import 'package:elite_academy/features/notifications/presentation/cubits/unread_notifications_cubit.dart';
+import 'package:elite_academy/features/notifications/presentation/notification_router.dart';
 import 'package:elite_academy/features/notifications/presentation/widgets/notification_filter_chips.dart';
 import 'package:elite_academy/features/notifications/presentation/widgets/notification_list_tile.dart';
 import 'package:elite_academy/features/notifications/presentation/widgets/notifications_empty_state.dart';
@@ -30,9 +36,20 @@ class NotificationsView extends StatelessWidget {
             context.read<MarkNotificationReadUseCase>(),
         markAllNotificationsReadUseCase:
             context.read<MarkAllNotificationsReadUseCase>(),
+        notificationsRepository: context.read<NotificationsRepository>(),
+        pushNotificationService: context.read<PushNotificationService>(),
+        unreadNotificationsCubit: _unreadCubitOrNull(context),
       )..load(),
       child: const _NotificationsBody(),
     );
+  }
+
+  static UnreadNotificationsCubit? _unreadCubitOrNull(BuildContext context) {
+    try {
+      return context.read<UnreadNotificationsCubit>();
+    } catch (_) {
+      return null;
+    }
   }
 }
 
@@ -76,7 +93,15 @@ class _NotificationsBody extends StatelessWidget {
                               ).copyWith(fontSize: AppSizes.sp18),
                             ),
                           ),
-                          SizedBox(width: AppSizes.w40),
+                          TextButton(
+                            onPressed: cubit.markAllAsRead,
+                            child: Text(
+                              context.tr('notifications_mark_all'),
+                              style: StylesManager.subtitleRegular(
+                                ColorsManager.white,
+                              ).copyWith(fontSize: AppSizes.sp12),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -115,13 +140,15 @@ class _NotificationsBody extends StatelessWidget {
   Widget _buildBody(
     BuildContext context,
     NotificationsState state,
-    List items,
+    List<NotificationItem> items,
   ) {
     if (state.isLoading) {
       return const NotificationsListShimmer();
     }
     if (state.hasError) {
-      return Center(
+      return AppPullRefresh.fill(
+        onRefresh: () => context.read<NotificationsCubit>().refresh(),
+        child: Center(
         child: Padding(
           padding: EdgeInsets.all(AppSizes.p24),
           child: Column(
@@ -139,16 +166,25 @@ class _NotificationsBody extends StatelessWidget {
             ],
           ),
         ),
+        ),
       );
     }
-    if (state.isEmpty) return const NotificationsEmptyState();
+    if (state.isEmpty) {
+      return AppPullRefresh.fill(
+        onRefresh: () => context.read<NotificationsCubit>().refresh(),
+        child: const NotificationsEmptyState(),
+      );
+    }
 
-    return ListView.separated(
+    return AppPullRefresh(
+      onRefresh: () => context.read<NotificationsCubit>().refresh(),
+      child: ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(
         top: AppSizes.h8,
         bottom: AppSizes.h24,
       ),
-      itemCount: items.length,
+      itemCount: items.length + (state.isLoadingMore ? 1 : 0),
       separatorBuilder: (context, index) => Divider(
         height: 1,
         thickness: 1,
@@ -157,14 +193,34 @@ class _NotificationsBody extends StatelessWidget {
         color: context.appColors.divider.withValues(alpha: 0.6),
       ),
       itemBuilder: (context, index) {
+        if (state.isLoadingMore && index == items.length) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+        if (index >= items.length - 3) {
+          context.read<NotificationsCubit>().loadMore();
+        }
         final item = items[index];
         return GestureDetector(
-          onTap: item.isUnread
-              ? () => context.read<NotificationsCubit>().markAsRead(item.id)
-              : null,
+          onTap: () async {
+            if (item.isUnread) {
+              await context.read<NotificationsCubit>().markAsRead(item.id);
+            }
+            if (!context.mounted) return;
+            await NotificationRouter.open(context, item);
+          },
           child: NotificationListTile(item: item),
         );
       },
+    ),
     );
   }
 }

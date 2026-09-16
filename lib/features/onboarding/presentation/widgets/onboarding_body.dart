@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/sheet_drag_handle.dart';
+import 'package:elite_academy/core/widgets/vertically_centered_scroll_view.dart';
 import 'package:elite_academy/features/onboarding/presentation/cubits/onboarding_cubit.dart';
 import 'package:elite_academy/features/onboarding/presentation/cubits/onboarding_state.dart';
 import 'package:elite_academy/features/onboarding/presentation/widgets/onboarding_actions.dart';
@@ -50,53 +51,52 @@ class _OnboardingBodyState extends State<OnboardingBody> {
 
     return BlocBuilder<OnboardingCubit, OnboardingState>(
       builder: (context, state) {
-        return Column(
+        return Stack(
           children: [
-            SizedBox(height: sheetTopInset),
-            SizedBox(height: AppSizes.h12),
-            const SheetDragHandle(),
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                itemCount: state.pageCount,
-                onPageChanged: cubit.onPageChanged,
-                itemBuilder: (context, index) {
-                  return LayoutBuilder(
-                    builder: (context, constraints) {
-                      return SingleChildScrollView(
+            Column(
+              children: [
+                SizedBox(height: sheetTopInset),
+                SizedBox(height: AppSizes.h12),
+                const SheetDragHandle(),
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    itemCount: state.pageCount,
+                    onPageChanged: cubit.onPageChanged,
+                    itemBuilder: (context, index) {
+                      return VerticallyCenteredScrollView(
                         physics: const BouncingScrollPhysics(),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight,
-                          ),
-                          child: OnboardingPage(
-                            page: state.pages[index],
-                            pageCount: state.pageCount,
-                            currentIndex: state.currentPage,
-                          ),
+                        child: OnboardingPage(
+                          page: state.pages[index],
+                          pageCount: state.pageCount,
+                          currentIndex: state.currentPage,
                         ),
                       );
                     },
-                  );
-                },
-              ),
+                  ),
+                ),
+                SizedBox(height: AppSizes.h24),
+                SafeArea(
+                  top: false,
+                  child: OnboardingActions(
+                    isLoading: state.isCompleting,
+                    onSkip: () => _finish(cubit),
+                    onContinue: () {
+                      if (state.isLastPage) {
+                        _finish(cubit);
+                      } else {
+                        cubit.nextPage(_pageController);
+                      }
+                    },
+                  ),
+                ),
+                SizedBox(height: AppSizes.h16),
+              ],
             ),
-            SizedBox(height: AppSizes.h24),
-            SafeArea(
-              top: false,
-              child: OnboardingActions(
-                isLoading: state.isCompleting,
-                onSkip: () => _finish(cubit),
-                onContinue: () {
-                  if (state.isLastPage) {
-                    _finish(cubit);
-                  } else {
-                    cubit.nextPage(_pageController);
-                  }
-                },
+            if (state.currentPage > 0)
+              OnboardingBackButton(
+                onPressed: () => cubit.previousPage(_pageController),
               ),
-            ),
-            SizedBox(height: AppSizes.h16),
           ],
         );
       },
