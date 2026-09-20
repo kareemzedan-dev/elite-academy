@@ -1,4 +1,4 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
@@ -79,6 +79,7 @@ class _AppPhoneFieldState extends State<AppPhoneField> {
       controller: widget.controller,
       validator: widget.validator,
       keyboardType: TextInputType.phone,
+      textDirection: TextDirection.ltr,
       onChanged: widget.onChanged,
       maxLength: widget.maxLength,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
