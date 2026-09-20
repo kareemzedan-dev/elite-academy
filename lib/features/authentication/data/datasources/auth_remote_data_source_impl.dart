@@ -27,19 +27,22 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   Future<void> register({
     required String fullName,
     required String email,
-    required String phoneCountryCode,
-    required String phoneNumber,
+    String? phoneCountryCode,
+    String? phoneNumber,
     required String password,
     required String confirmPassword,
     required bool agreedToTerms,
   }) async {
+    final phone = phoneNumber?.trim() ?? '';
     await _client.post(
       ApiConstants.authRegister,
       data: {
         'fullName': fullName,
         'email': email,
-        'phoneCountryCode': phoneCountryCode,
-        'phoneNumber': phoneNumber,
+        if (phone.isNotEmpty) ...{
+          'phoneCountryCode': phoneCountryCode,
+          'phoneNumber': phone,
+        },
         'password': password,
         'confirmPassword': confirmPassword,
         'agreedToTerms': agreedToTerms,

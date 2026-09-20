@@ -11,8 +11,8 @@ abstract class AuthRepository {
   Future<Result<void>> register({
     required String fullName,
     required String email,
-    required String phoneCountryCode,
-    required String phoneNumber,
+    String? phoneCountryCode,
+    String? phoneNumber,
     required String password,
     required String confirmPassword,
     required bool agreedToTerms,

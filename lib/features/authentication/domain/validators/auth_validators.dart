@@ -39,9 +39,8 @@ class AuthValidators {
   }
 
   static String? phone(String? value) {
-    final requiredError = requiredField(value);
-    if (requiredError != null) return requiredError;
-    final digits = value!.replaceAll(RegExp(r'\D'), '');
+    final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) return null;
     if (digits.length < 7 || digits.length > 15) {
       return 'validation_phone'.tr();
     }

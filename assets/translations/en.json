@@ -24,6 +24,7 @@
   "hint_password": "Password",
   "hint_full_name": "Enter full name",
   "hint_phone": "Enter phone number",
+  "field_optional": "optional",
   "phone_country_title": "Choose country",
   "phone_country_search_hint": "Search country",
   "phone_country_jordan": "Jordan",

@@ -111,6 +111,7 @@ class _RegisterBody extends StatelessWidget {
               AppPhoneField(
                 controller: cubit.phoneController,
                 hintText: 'hint_phone'.tr(),
+                isOptional: true,
                 validator: AuthValidators.phone,
                 countryCode: cubit.state.phoneCountryCode,
                 onCountryChanged: (country) =>

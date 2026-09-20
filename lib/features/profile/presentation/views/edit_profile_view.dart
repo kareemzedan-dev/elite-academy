@@ -175,6 +175,7 @@ class _EditProfileBody extends StatelessWidget {
                   AppPhoneField(
                     controller: cubit.phoneController,
                     hintText: 'edit_profile_phone'.tr(),
+                    isOptional: true,
                     validator: cubit.validatePhone,
                     countryCode: cubit.phoneCountryCode,
                     onCountryChanged: (country) =>

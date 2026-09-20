@@ -40,11 +40,14 @@ class RegisterCubit extends Cubit<RegisterState> {
 
     emit(state.copyWith(status: AuthStatus.loading, clearFailure: true));
 
+    final phoneNumber = phoneController.text.trim();
+    final hasPhone = phoneNumber.isNotEmpty;
+
     final result = await _registerUseCase(
       fullName: fullNameController.text.trim(),
       email: emailController.text.trim(),
-      phoneCountryCode: state.phoneCountryCode,
-      phoneNumber: phoneController.text.trim(),
+      phoneCountryCode: hasPhone ? state.phoneCountryCode : null,
+      phoneNumber: hasPhone ? phoneNumber : null,
       password: passwordController.text,
       confirmPassword: confirmPasswordController.text,
       agreedToTerms: state.acceptedTerms,

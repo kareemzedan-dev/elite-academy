@@ -24,6 +24,7 @@
   "hint_password": "كلمة المرور",
   "hint_full_name": "أدخل الإسم كاملاً",
   "hint_phone": "أدخل رقم الهاتف",
+  "field_optional": "اختياري",
   "phone_country_title": "اختر الدولة",
   "phone_country_search_hint": "ابحث عن دولة",
   "phone_country_jordan": "الأردن",

@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
@@ -19,6 +20,7 @@ class AppPhoneField extends StatefulWidget {
     this.validator,
     this.countryCode = '+962',
     this.maxLength = 15,
+    this.isOptional = false,
     this.onChanged,
     this.onCountryChanged,
   });
@@ -28,6 +30,7 @@ class AppPhoneField extends StatefulWidget {
   final String? Function(String?)? validator;
   final String countryCode;
   final int maxLength;
+  final bool isOptional;
   final ValueChanged<String>? onChanged;
   final ValueChanged<PhoneCountry>? onCountryChanged;
 
@@ -68,6 +71,9 @@ class _AppPhoneFieldState extends State<AppPhoneField> {
     final colors = context.appColors;
     final isDark = context.isDarkMode;
     final fill = isDark ? ColorsManager.fieldFillDark : ColorsManager.fieldFill;
+    final hint = widget.isOptional
+        ? '${widget.hintText} (${'field_optional'.tr()})'
+        : widget.hintText;
 
     return TextFormField(
       controller: widget.controller,
@@ -81,7 +87,7 @@ class _AppPhoneFieldState extends State<AppPhoneField> {
         fontSize: AppSizes.sp14,
       ),
       decoration: InputDecoration(
-        hintText: widget.hintText,
+        hintText: hint,
         hintStyle: StylesManager.subtitleRegular(colors.subtitle),
         counterText: '',
         filled: true,
