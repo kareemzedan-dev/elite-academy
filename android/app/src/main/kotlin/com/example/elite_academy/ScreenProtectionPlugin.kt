@@ -58,7 +58,7 @@ class ScreenProtectionPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, A
                 clearSecureFlag()
                 result.success(true)
             }
-            "isCaptureBlocked" -> result.success(true)
+            "isCaptureBlocked" -> result.success(!BuildConfig.ALLOW_SCREENSHOTS)
             "isScreenCaptured" -> result.success(false)
             "showPrivacyCover", "hidePrivacyCover" -> result.success(null)
             else -> result.notImplemented()
@@ -66,6 +66,10 @@ class ScreenProtectionPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, A
     }
 
     private fun applySecureFlag() {
+        if (BuildConfig.ALLOW_SCREENSHOTS) {
+            clearSecureFlag()
+            return
+        }
         activity?.window?.setFlags(
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE,

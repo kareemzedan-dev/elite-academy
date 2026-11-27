@@ -29,6 +29,10 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun applySecureFlag() {
+        if (BuildConfig.ALLOW_SCREENSHOTS) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            return
+        }
         window.setFlags(
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE,

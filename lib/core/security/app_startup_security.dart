@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:elite_academy/core/security/device_security_service.dart';
 import 'package:elite_academy/core/security/screen_protection_service.dart';
+import 'package:elite_academy/core/security/security_build_flags.dart';
 
 /// Runs device + screen protection init after Splash has painted.
 ///
@@ -25,6 +26,13 @@ class AppStartupSecurity {
     if (DeviceSecurityService.instance.isVirtualDevice) {
       debugPrint(
         '[AppStartupSecurity] virtual device — skipping screen protection',
+      );
+      return;
+    }
+
+    if (kAllowScreenshots) {
+      debugPrint(
+        '[AppStartupSecurity] ALLOW_SCREENSHOTS — skipping screen protection',
       );
       return;
     }

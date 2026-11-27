@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:elite_academy/core/security/security_build_flags.dart';
 
 /// App-wide screen / capture protection coordinator.
 ///
@@ -46,7 +47,7 @@ class ScreenProtectionService extends ChangeNotifier {
   /// Does **not** pretend success on [MissingPluginException].
   Future<void> start({int maxAttempts = 30}) async {
     if (_started) return;
-    if (kIsWeb) {
+    if (kIsWeb || kAllowScreenshots) {
       _started = true;
       return;
     }

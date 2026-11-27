@@ -33,6 +33,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
         applicationId = "com.eliteAcademy.app"
 
@@ -41,6 +45,10 @@ android {
 
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        val allowScreenshots =
+            (System.getenv("ALLOW_SCREENSHOTS") ?: "false").equals("true", ignoreCase = true)
+        buildConfigField("boolean", "ALLOW_SCREENSHOTS", if (allowScreenshots) "true" else "false")
     }
 
     signingConfigs {
