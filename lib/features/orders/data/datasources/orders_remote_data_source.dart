@@ -14,6 +14,7 @@ abstract class OrdersRemoteDataSource {
     Map<String, dynamic>? requestFields,
     String? couponCode,
     OrderCreateFile? attachment,
+    List<OrderCreateFile> extraAttachments = const [],
   });
 
   Future<OrderModel> acceptQuote(String id);

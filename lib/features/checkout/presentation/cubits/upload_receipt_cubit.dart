@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:elite_academy/core/error/failures.dart';
 import 'package:elite_academy/features/checkout/domain/entities/order_summary_data.dart';
+import 'package:elite_academy/features/orders/domain/entities/order_item.dart';
+import 'package:elite_academy/features/orders/domain/usecases/accept_order_quote_usecase.dart';
 import 'package:elite_academy/features/orders/domain/usecases/create_order_usecase.dart';
 import 'package:elite_academy/features/orders/domain/usecases/upload_order_payment_receipt_usecase.dart';
 
@@ -56,9 +58,11 @@ class UploadReceiptCubit extends Cubit<UploadReceiptState> {
     required UploadOrderPaymentReceiptUseCase uploadOrderPaymentReceiptUseCase,
     required this.draft,
     required this.paymentMethod,
+    AcceptOrderQuoteUseCase? acceptOrderQuoteUseCase,
     ImagePicker? picker,
   })  : _createOrderUseCase = createOrderUseCase,
         _uploadOrderPaymentReceiptUseCase = uploadOrderPaymentReceiptUseCase,
+        _acceptOrderQuoteUseCase = acceptOrderQuoteUseCase,
         _picker = picker ?? ImagePicker(),
         super(const UploadReceiptState()) {
     debugPrint(
@@ -69,6 +73,7 @@ class UploadReceiptCubit extends Cubit<UploadReceiptState> {
 
   final CreateOrderUseCase _createOrderUseCase;
   final UploadOrderPaymentReceiptUseCase _uploadOrderPaymentReceiptUseCase;
+  final AcceptOrderQuoteUseCase? _acceptOrderQuoteUseCase;
   final OrderSummaryData draft;
   final PaymentMethod paymentMethod;
   final ImagePicker _picker;
@@ -134,6 +139,16 @@ class UploadReceiptCubit extends Cubit<UploadReceiptState> {
 
     var orderId = (state.createdOrderId ?? draft.orderId)?.trim() ?? '';
 
+    if (orderId.isNotEmpty && draft.isService) {
+      final accepted = await _acceptExistingQuoteIfNeeded(orderId);
+      if (accepted == null) return false;
+      if (accepted.status == OrderStatus.approved) {
+        debugPrint('[OrderFlow] Quote accepted as platform-free — no receipt');
+        emit(state.copyWith(isSubmitting: false, createdOrderId: orderId));
+        return true;
+      }
+    }
+
     if (orderId.isEmpty) {
       debugPrint('[OrderFlow] Creating order → POST');
       final createResult = await _createOrderUseCase(
@@ -143,6 +158,7 @@ class UploadReceiptCubit extends Cubit<UploadReceiptState> {
         requestFields: draft.requestFields,
         couponCode: draft.couponCode,
         attachment: draft.attachment,
+        extraAttachments: draft.extraAttachments,
       );
 
       final created = createResult.fold(
@@ -181,6 +197,43 @@ class UploadReceiptCubit extends Cubit<UploadReceiptState> {
         emit(state.copyWith(isSubmitting: false));
         return true;
       },
+    );
+  }
+
+  /// Quote orders are still `quote_available` until accept. Ignore 409 when
+  /// the order is already awaiting review (retry after a failed receipt).
+  Future<OrderItem?> _acceptExistingQuoteIfNeeded(String orderId) async {
+    final accept = _acceptOrderQuoteUseCase;
+    if (accept == null) {
+      return OrderItem(
+        id: orderId,
+        kind: draft.isService ? OrderKind.service : OrderKind.course,
+        status: OrderStatus.underReview,
+        titleKey: draft.titleKey,
+        imageAsset: draft.imageAsset,
+        date: '',
+      );
+    }
+
+    debugPrint('[OrderFlow] Accepting quote if needed → POST $orderId');
+    final result = await accept(orderId);
+    return result.fold(
+      onFailure: (failure) {
+        if (failure is ConflictFailure) {
+          debugPrint('[OrderFlow] Quote already accepted — continue receipt');
+          return OrderItem(
+            id: orderId,
+            kind: draft.isService ? OrderKind.service : OrderKind.course,
+            status: OrderStatus.underReview,
+            titleKey: draft.titleKey,
+            imageAsset: draft.imageAsset,
+            date: '',
+          );
+        }
+        emit(state.copyWith(isSubmitting: false, failure: failure));
+        return null;
+      },
+      onSuccess: (order) => order,
     );
   }
 

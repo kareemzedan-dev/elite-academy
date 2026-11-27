@@ -14,6 +14,7 @@ import 'package:elite_academy/features/checkout/presentation/cubits/upload_recei
 import 'package:elite_academy/features/checkout/presentation/widgets/order_confirmation_sheet.dart';
 import 'package:elite_academy/features/home/presentation/views/shell_tab_navigator.dart';
 import 'package:elite_academy/features/checkout/presentation/widgets/receipt_upload_zone.dart';
+import 'package:elite_academy/features/orders/domain/usecases/accept_order_quote_usecase.dart';
 import 'package:elite_academy/features/orders/domain/usecases/create_order_usecase.dart';
 import 'package:elite_academy/features/orders/domain/usecases/upload_order_payment_receipt_usecase.dart';
 
@@ -37,6 +38,7 @@ class UploadReceiptView extends StatelessWidget {
         createOrderUseCase: context.read<CreateOrderUseCase>(),
         uploadOrderPaymentReceiptUseCase:
             context.read<UploadOrderPaymentReceiptUseCase>(),
+        acceptOrderQuoteUseCase: context.read<AcceptOrderQuoteUseCase>(),
         draft: draft,
         paymentMethod: paymentMethod,
       ),

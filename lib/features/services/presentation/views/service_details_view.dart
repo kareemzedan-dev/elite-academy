@@ -10,6 +10,7 @@ import 'package:elite_academy/core/widgets/app_remote_image.dart';
 import 'package:elite_academy/features/services/domain/entities/service_item.dart';
 import 'package:elite_academy/features/services/presentation/views/service_request_view.dart';
 import 'package:elite_academy/features/services/presentation/widgets/service_shared_widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ServiceDetailsView extends StatelessWidget {
   const ServiceDetailsView({super.key, required this.service});
@@ -91,6 +92,41 @@ class ServiceDetailsView extends StatelessWidget {
             ServiceDetailsTable(rows: service.detailRows)
           else if (service.infoBoxKey != null)
             ServiceInfoBox(textKey: service.infoBoxKey!),
+          if (service.tutoringMaterials.isNotEmpty) ...[
+            SizedBox(height: AppSizes.h20),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                context.displayText('service_tutoring_materials_title'),
+                style: StylesManager.languageLabel(colors.onSurface).copyWith(
+                  fontSize: AppSizes.sp15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            SizedBox(height: AppSizes.h10),
+            for (final material in service.tutoringMaterials)
+              Padding(
+                padding: EdgeInsets.only(bottom: AppSizes.h8),
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(material.title),
+                  subtitle: Text(
+                    [
+                      if (material.subject.isNotEmpty) material.subject,
+                      if (material.instructorName.isNotEmpty)
+                        material.instructorName,
+                      if (material.fileName.isNotEmpty) material.fileName,
+                    ].join(' · '),
+                  ),
+                  trailing: const Icon(Icons.download_outlined),
+                  onTap: () => launchUrl(
+                    Uri.parse(material.fileUrl),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );

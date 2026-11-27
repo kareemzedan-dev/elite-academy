@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:elite_academy/core/utils/assets_manager.dart';
 import 'package:elite_academy/core/widgets/app_remote_image.dart';
@@ -24,22 +26,23 @@ class ServiceModel extends ServiceItem {
     super.uploadHintTitleKey,
     super.organizationId,
     super.requestFormFields,
+    super.tutoringMaterials,
   });
 
   factory ServiceModel.fromJson(Map<String, dynamic> json) {
+    json = _unwrapServicePayload(json);
     final pricingRaw = (json['pricingType'] ?? '').toString().trim();
     final pricingType = _parsePricingType(pricingRaw, json);
 
     final schema = json['requestFormFieldsSchema'] ??
         json['requestFieldsSchema'] ??
+        json['formSchema'] ??
         json['formFields'];
-    final rawFields = schema is List
-        ? schema.whereType<Map>().map(Map<String, dynamic>.from).toList()
-        : <Map<String, dynamic>>[];
-    final requestFormFields = rawFields
-        .map(_parseFormField)
-        .where((field) => field.key.isNotEmpty)
-        .toList();
+    debugPrint(
+      '[ServicesDebug] raw requestFormFieldsSchema='
+      '${_schemaDebug(schema)}',
+    );
+    final requestFormFields = _parseSchema(schema);
 
     final formType = _inferFormType(pricingType, requestFormFields);
     final fixedPrice = json['fixedPrice'];
@@ -96,7 +99,7 @@ class ServiceModel extends ServiceItem {
       'isMarketplace=${organizationId == null} '
       'rawTitle=${json['title']} rawName=${json['name']} '
       'parsedTitle="$title" pricingRaw="$pricingRaw" → $pricingType '
-      'formFields=${requestFormFields.map((f) => f.key).toList()}',
+      'formFields=${requestFormFields.map((f) => 'id=${f.instanceId} key=${f.key} type=${f.type} req=${f.required}').toList()}',
     );
 
     return ServiceModel(
@@ -126,8 +129,18 @@ class ServiceModel extends ServiceItem {
           : 'service_request_continue_payment',
       descriptionLabelKey: _schemaLabel(
             requestFormFields,
-            const ['topic', 'description', 'title', 'thesisTitle'],
+            const [
+              'topic',
+              'description',
+              'title',
+              'thesisTitle',
+              'notes',
+              'note',
+              'comments',
+              'ملاحظات',
+            ],
           ) ??
+          _firstTextLabel(requestFormFields) ??
           (formType == ServiceFormType.thesis
               ? 'service_form_thesis_title_label'
               : (formType == ServiceFormType.customQuote
@@ -146,7 +159,27 @@ class ServiceModel extends ServiceItem {
           : 'service_form_upload_instructions_title',
       organizationId: organizationId,
       requestFormFields: requestFormFields,
+      tutoringMaterials: _parseTutoringMaterials(json['tutoringMaterials']),
     );
+  }
+
+  /// Detail endpoints may wrap the service (`data.service`) or, if pricing
+  /// was not awaited, return only `{ tutoringMaterials }` with no `_id`.
+  static Map<String, dynamic> _unwrapServicePayload(Map<String, dynamic> json) {
+    final nested = json['service'];
+    if (nested is Map) {
+      final nestedMap = Map<String, dynamic>.from(nested);
+      final hasOwnId = (json['_id'] ?? json['id']) != null;
+      if (!hasOwnId &&
+          (nestedMap['_id'] != null || nestedMap['id'] != null)) {
+        return {
+          ...nestedMap,
+          if (json['tutoringMaterials'] != null)
+            'tutoringMaterials': json['tutoringMaterials'],
+        };
+      }
+    }
+    return json;
   }
 
   /// Marketplace services use `title`; organization services use `name`.
@@ -186,15 +219,156 @@ class ServiceModel extends ServiceItem {
     }
   }
 
-  static ServiceFormField _parseFormField(Map<String, dynamic> json) {
+  static List<ServiceFormField> _parseSchema(dynamic schema) {
+    final maps = _schemaMaps(schema);
+    return [
+      for (var i = 0; i < maps.length; i++) _parseFormField(maps[i], i),
+    ].where((field) => field.key.isNotEmpty).toList();
+  }
+
+  static List<Map<String, dynamic>> _schemaMaps(dynamic schema) {
+    if (schema == null) return const [];
+    if (schema is List) {
+      return schema
+          .map(_schemaItemToMap)
+          .whereType<Map<String, dynamic>>()
+          .toList();
+    }
+    if (schema is Map) {
+      final nested = schema['fields'] ??
+          schema['items'] ??
+          schema['schema'] ??
+          schema['requestFormFieldsSchema'];
+      if (nested != null && nested != schema) return _schemaMaps(nested);
+      return schema.entries
+          .map((entry) {
+            final value = entry.value;
+            if (value is Map) {
+              final map = Map<String, dynamic>.from(value);
+              map.putIfAbsent('key', () => entry.key.toString());
+              return map;
+            }
+            if (value == null) return null;
+            return <String, dynamic>{
+              'key': entry.key.toString(),
+              'label': value.toString(),
+              'type': 'text',
+            };
+          })
+          .whereType<Map<String, dynamic>>()
+          .toList();
+    }
+    return const [];
+  }
+
+  static List<TutoringMaterialItem> _parseTutoringMaterials(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((item) {
+          final map = Map<String, dynamic>.from(item);
+          final instructor = map['instructorId'];
+          var instructorName = '';
+          if (instructor is Map) {
+            instructorName = (instructor['fullName'] ?? instructor['name'] ?? '')
+                .toString();
+          }
+          return TutoringMaterialItem(
+            id: (map['_id'] ?? map['id'] ?? '').toString(),
+            title: (map['title'] ?? '').toString(),
+            fileUrl: (map['fileUrl'] ?? '').toString(),
+            fileName: (map['fileName'] ?? '').toString(),
+            subject: (map['subject'] ?? '').toString(),
+            instructorName: instructorName,
+          );
+        })
+        .where((item) => item.fileUrl.isNotEmpty)
+        .toList();
+  }
+
+  static Map<String, dynamic>? _schemaItemToMap(dynamic item) {
+    if (item is Map) return Map<String, dynamic>.from(item);
+    if (item is String && item.trim().isNotEmpty) {
+      return {'key': item.trim(), 'label': item.trim(), 'type': 'text'};
+    }
+    return null;
+  }
+
+  static String _schemaDebug(dynamic schema) {
+    try {
+      return jsonEncode(schema);
+    } catch (_) {
+      return schema.toString();
+    }
+  }
+
+  static ServiceFormField _parseFormField(
+    Map<String, dynamic> json,
+    int index,
+  ) {
+    final label = (json['label'] ??
+            json['labelAr'] ??
+            json['title'] ??
+            json['placeholder'] ??
+            '')
+        .toString()
+        .trim();
+    // POST key is `key` (phase-006/007). Do not use Mongo `id`/`_id` or label
+    // while a real key/name exists — labels can repeat across fields.
+    final key = _normalizeKey(
+          _firstNonEmpty(json, const [
+            'key',
+            'fieldKey',
+            'name',
+            'slug',
+          ]) ??
+              (label.isNotEmpty ? label : ''),
+        );
+    final schemaId = _firstNonEmpty(json, const ['_id', 'id', 'fieldId']) ??
+        '$index::$key';
     return ServiceFormField(
-      key: (json['key'] ?? json['name'] ?? json['id'] ?? '').toString().trim(),
-      type: (json['type'] ?? json['inputType'] ?? 'text').toString().trim(),
-      required: json['required'] == true || json['isRequired'] == true,
-      label: (json['label'] ?? json['labelAr'] ?? json['title'] ?? '')
+      key: key,
+      schemaId: schemaId,
+      type: (json['type'] ?? json['inputType'] ?? json['fieldType'] ?? 'text')
           .toString()
           .trim(),
+      required: _parseRequired(json['required'] ?? json['isRequired']),
+      label: label,
+      options: _parseOptions(
+        json['options'] ?? json['choices'] ?? json['values'],
+      ),
     );
+  }
+
+  static String _normalizeKey(String key) =>
+      key.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+  static String? _firstNonEmpty(Map<String, dynamic> json, List<String> keys) {
+    for (final key in keys) {
+      final value = json[key]?.toString().trim();
+      if (value != null && value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
+  static bool _parseRequired(dynamic raw) {
+    if (raw == true || raw == 1 || raw == 'true') return true;
+    return false;
+  }
+
+  static List<String> _parseOptions(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .map((item) {
+          if (item is Map) {
+            return (item['label'] ?? item['value'] ?? item['name'] ?? '')
+                .toString()
+                .trim();
+          }
+          return item.toString().trim();
+        })
+        .where((value) => value.isNotEmpty)
+        .toList();
   }
 
   static String? _schemaLabel(
@@ -205,6 +379,13 @@ class ServiceModel extends ServiceItem {
       if (keys.contains(field.key) && field.label.isNotEmpty) {
         return field.label;
       }
+    }
+    return null;
+  }
+
+  static String? _firstTextLabel(List<ServiceFormField> fields) {
+    for (final field in fields) {
+      if (!field.isFile && field.label.isNotEmpty) return field.label;
     }
     return null;
   }

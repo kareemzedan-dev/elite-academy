@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:elite_academy/core/network/api_client.dart';
@@ -44,49 +42,69 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
     Map<String, dynamic>? requestFields,
     String? couponCode,
     OrderCreateFile? attachment,
+    List<OrderCreateFile> extraAttachments = const [],
   }) async {
+    final files = [
+      if (attachment != null) attachment,
+      ...extraAttachments,
+    ];
+    // POST /student/orders is a JSON contract (`type`, `serviceId`,
+    // `requestFields`). Multipart leaves `req.body` empty, so Joi returns
+    // `"type" is required`. File fields travel as filenames in requestFields.
     debugPrint(
       '[OrderFlow] Creating order → POST '
       'type=$type courseId=$courseId serviceId=$serviceId '
-      'coupon=$couponCode hasFile=${attachment != null}',
+      'coupon=$couponCode hasFile=${files.isNotEmpty} fileCount=${files.length}',
     );
-    final Response<dynamic> response;
-    if (attachment != null) {
-      // File cannot travel in application/json. Multipart keeps the same
-      // field names as the JSON contract plus the binary `file` part.
-      final formData = FormData.fromMap({
+    debugPrint(
+      '[OrderFlowDebug] POST json type=$type serviceId=$serviceId '
+      'requestFieldKeys=${requestFields?.keys.toList()} '
+      'localFileNames=${files.map((file) => file.filename).toList()}',
+    );
+    final fields = Map<String, dynamic>.from(requestFields ?? const {});
+    for (final file in files) {
+      final uploaded = await _uploadRequestFile(file);
+      final key = file.fieldKey;
+      if (key.isNotEmpty && key != 'file') {
+        fields[key] = uploaded;
+      } else {
+        fields.putIfAbsent('file', () => uploaded);
+      }
+    }
+    final response = await _client.post(
+      ApiConstants.studentOrders,
+      data: {
         'type': type,
         if (courseId != null) 'courseId': courseId,
         if (serviceId != null) 'serviceId': serviceId,
-        if (requestFields != null && requestFields.isNotEmpty)
-          'requestFields': jsonEncode(requestFields),
+        if (fields.isNotEmpty) 'requestFields': fields,
         if (couponCode != null && couponCode.isNotEmpty) 'couponCode': couponCode,
-        attachment.fieldKey: await MultipartFile.fromFile(
-          attachment.path,
-          filename: attachment.filename,
-        ),
-      });
-      response = await _client.postMultipart(
-        ApiConstants.studentOrders,
-        formData: formData,
-      );
-    } else {
-      response = await _client.post(
-        ApiConstants.studentOrders,
-        data: {
-          'type': type,
-          if (courseId != null) 'courseId': courseId,
-          if (serviceId != null) 'serviceId': serviceId,
-          if (requestFields != null) 'requestFields': requestFields,
-          if (couponCode != null && couponCode.isNotEmpty)
-            'couponCode': couponCode,
-        },
-      );
-    }
+      },
+    );
     final data = ApiClient.dataAsMap(response) ?? const <String, dynamic>{};
     final order = OrderModel.fromJson(data);
     debugPrint('[OrderFlow] Order created successfully id=${order.id}');
     return order;
+  }
+
+  Future<String> _uploadRequestFile(OrderCreateFile file) async {
+    debugPrint(
+      '[OrderFlowDebug] uploading request file key=${file.fieldKey} '
+      'name=${file.filename}',
+    );
+    final formData = FormData.fromMap({
+      'file': await MultipartFile.fromFile(file.path, filename: file.filename),
+    });
+    final response = await _client.postMultipart(
+      ApiConstants.studentOrderRequestFile,
+      formData: formData,
+    );
+    final data = ApiClient.dataAsMap(response) ?? const <String, dynamic>{};
+    final url = data['fileUrl'] as String? ?? data['url'] as String?;
+    if (url == null || url.isEmpty) {
+      throw StateError('Request file upload did not return fileUrl');
+    }
+    return url;
   }
 
   @override

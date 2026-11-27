@@ -1,5 +1,5 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:elite_academy/core/extensions/localization_extension.dart';
 import 'package:elite_academy/core/extensions/theme_extension.dart';
 import 'package:elite_academy/core/theme/colors_manager.dart';
 import 'package:elite_academy/core/theme/styles_manager.dart';
@@ -83,9 +83,9 @@ class _EmptyHint extends StatelessWidget {
               height: 1.4,
             ),
             children: [
-              TextSpan(text: '${context.tr(hintTitleKey)} '),
+              TextSpan(text: '${context.displayText(hintTitleKey)} '),
               TextSpan(
-                text: context.tr(hintActionKey),
+                text: context.displayText(hintActionKey),
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: colors.onSurface,
@@ -97,7 +97,7 @@ class _EmptyHint extends StatelessWidget {
         ),
         SizedBox(height: AppSizes.h8),
         Text(
-          context.tr(formatsKey),
+          context.displayText(formatsKey),
           textAlign: TextAlign.center,
           style: StylesManager.subtitleRegular(colors.subtitle)
               .copyWith(fontSize: AppSizes.sp12, height: 1.35),

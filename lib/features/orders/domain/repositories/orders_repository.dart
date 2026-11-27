@@ -15,6 +15,7 @@ abstract class OrdersRepository {
     Map<String, dynamic>? requestFields,
     String? couponCode,
     OrderCreateFile? attachment,
+    List<OrderCreateFile> extraAttachments = const [],
   });
 
   Future<Result<OrderItem>> acceptQuote(String id);

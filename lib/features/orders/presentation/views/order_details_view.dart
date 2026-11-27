@@ -26,21 +26,28 @@ class OrderDetailsView extends StatelessWidget {
   final OrderItem order;
 
   void _acceptAndPay(BuildContext context) {
+    _openPayment(context);
+  }
+
+  void _openPayment(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => OrderSummaryView(
           data: OrderSummaryData(
             titleKey: order.titleKey,
             imageAsset: order.imageAsset,
-            price: order.totalPrice ?? '25.00',
+            price: order.totalPrice ?? '0.00',
             rating: 0,
             maxRating: 5,
             lecturesCount: 0,
             hoursCount: 0,
             payment: OrderSummaryData.pendingPayment,
-            isService: true,
-            priceLabelKey: 'order_summary_service_price',
+            isService: order.kind == OrderKind.service,
+            priceLabelKey: order.kind == OrderKind.service
+                ? 'order_summary_service_price'
+                : 'order_summary_course_price',
             orderId: order.id,
+            courseId: order.courseId,
           ),
         ),
       ),
@@ -218,6 +225,24 @@ class OrderDetailsView extends StatelessWidget {
           totalPrice: order.totalPrice ?? '25.00',
           onReject: () => _rejectOffer(context),
           onAccept: () => _acceptAndPay(context),
+        );
+      case OrderStatus.underReview:
+        if (!order.canUploadPaymentReceipt) return null;
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              AppSizes.p16,
+              AppSizes.h8,
+              AppSizes.p16,
+              AppSizes.h12,
+            ),
+            child: PrimaryButton(
+              label: context.tr('orders_upload_receipt'),
+              height: AppSizes.h40,
+              onPressed: () => _openPayment(context),
+            ),
+          ),
         );
       case OrderStatus.delivered:
         return _DeliveredFooter(

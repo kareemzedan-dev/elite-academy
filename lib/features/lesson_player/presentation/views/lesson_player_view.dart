@@ -161,10 +161,7 @@ class _LessonPlayerBodyState extends State<_LessonPlayerBody>
   @override
   Widget build(BuildContext context) {
     AppSizes.init(context);
-    final colors = context.appColors;
     final isDark = context.isDarkMode;
-    final cubit = context.watch<LessonPlayerCubit>();
-    final state = cubit.state;
     final pageBg =
         isDark ? ColorsManager.backgroundDark : ColorsManager.background;
 
@@ -189,130 +186,254 @@ class _LessonPlayerBodyState extends State<_LessonPlayerBody>
       child: Scaffold(
         backgroundColor: pageBg,
         body: SafeArea(
-          child: switch (state) {
-            LessonPlayerLoading() => const DetailPageShimmer(),
-            LessonPlayerError(:final failure) => Center(
-                child: TextButton.icon(
-                  onPressed: cubit.load,
-                  icon: const Icon(Icons.refresh),
-                  label: Text(failureMessage(failure)),
-                ),
-              ),
-            LessonPlayerReady() => Column(
-                children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: EdgeInsetsDirectional.only(
-                        start: AppSizes.p16,
-                        end: AppSizes.p16,
-                        top: AppSizes.h8,
-                        bottom: AppSizes.h16,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          LessonVideoPlayer(
-                            thumbnailAsset: state.data.thumbnailAsset,
-                            playback: state.data.playback,
-                            videoUrl: state.data.videoUrl,
-                            titleHint: state.data.aboutKey,
-                            isPlaying: state.isPlaying,
-                            progress: state.displayProgress,
-                            positionLabel: state.positionLabel,
-                            durationLabel: state.durationLabel,
-                            startSeconds: state.resumeStartSeconds,
-                            onBack: () {
-                              cubit.flushProgress(reason: 'exit');
-                              Navigator.of(context).maybePop();
-                            },
-                            onTogglePlay: cubit.togglePlay,
-                            onSeek: cubit.seekTo,
-                            onSkipBack: () => cubit.skipBySeconds(-15),
-                            onSkipForward: () => cubit.skipBySeconds(15),
-                            onPlaybackProgress: ({
-                              required double currentTimeSeconds,
-                              required double durationSeconds,
-                              required double progress,
-                              bool ended = false,
-                            }) {
-                              cubit.onPlaybackProgress(
-                                currentTimeSeconds: currentTimeSeconds,
-                                durationSeconds: durationSeconds,
-                                progress: progress,
-                                ended: ended,
-                              );
-                            },
-                            onPlaybackPlay: cubit.onPlaybackPlay,
-                            onPlaybackPause: cubit.onPlaybackPause,
-                            onFlushProgress: () =>
-                                cubit.flushProgress(reason: 'exit'),
-                          ),
-                          SizedBox(height: AppSizes.h14),
-                          LessonStatsCard(
-                            data: state.data.copyWith(
-                              progress: state.displayProgress,
-                              durationLabelKey: state.durationLabel,
-                              durationTotalLabel: state.durationLabel,
-                              positionLabel: state.positionLabel,
-                            ),
-                          ),
-                          if (lessonQuizNavTarget(state.data) != null ||
-                              lessonAssignmentNavTarget(state.data) !=
-                                  null) ...[
-                            SizedBox(height: AppSizes.h14),
-                            LessonAssessmentActions(data: state.data),
-                          ],
-                          SizedBox(height: AppSizes.h14),
-                          LessonPlayerTabs(
-                            selected: state.tab,
-                            onChanged: cubit.selectTab,
-                          ),
-                          SizedBox(height: AppSizes.h16),
-                          switch (state.tab) {
-                            LessonPlayerTab.about => LessonAboutTab(
-                                aboutKey: state.data.aboutKey,
-                              ),
-                            LessonPlayerTab.attachments =>
-                              LessonAttachmentsTab(
-                                attachments: state.data.attachments,
-                              ),
-                            LessonPlayerTab.notes => LessonNotesTab(
-                                notes: state.notes,
-                                draft: state.noteDraft,
-                                onDraftChanged: cubit.setNoteDraft,
-                                onSave: cubit.saveNote,
-                                canSave: state.canSaveNote,
-                              ),
-                            LessonPlayerTab.qa => LessonQaTab(
-                                questions: state.data.questions,
-                                draft: state.questionDraft,
-                                onDraftChanged: cubit.setQuestionDraft,
-                                onSend: cubit.sendQuestion,
-                                canSend: state.canSendQuestion,
-                              ),
-                          },
-                        ],
-                      ),
+          child: BlocBuilder<LessonPlayerCubit, LessonPlayerUiState>(
+            buildWhen: (prev, next) {
+              if (prev.runtimeType != next.runtimeType) return true;
+              if (prev is LessonPlayerReady && next is LessonPlayerReady) {
+                return prev.lessonId != next.lessonId;
+              }
+              return true;
+            },
+            builder: (context, state) {
+              return switch (state) {
+                LessonPlayerLoading() => const DetailPageShimmer(),
+                LessonPlayerError(:final failure) => Center(
+                    child: TextButton.icon(
+                      onPressed: context.read<LessonPlayerCubit>().load,
+                      icon: const Icon(Icons.refresh),
+                      label: Text(failureMessage(failure)),
                     ),
                   ),
-                  ColoredBox(
-                    color: colors.sheet,
-                    child: LessonPlayerNavBar(
-                      onNext: () => _openNeighbor(
-                        lessonId: state.lessonId,
-                        offset: 1,
-                      ),
-                      onPrevious: () => _openNeighbor(
-                        lessonId: state.lessonId,
-                        offset: -1,
-                      ),
-                    ),
+                LessonPlayerReady() => _LessonPlayerReadyBody(
+                    onOpenNeighbor: _openNeighbor,
                   ),
-                ],
-              ),
-          },
+              };
+            },
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _LessonPlayerReadyBody extends StatelessWidget {
+  const _LessonPlayerReadyBody({required this.onOpenNeighbor});
+
+  final Future<void> Function({required String lessonId, required int offset})
+      onOpenNeighbor;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: EdgeInsetsDirectional.only(
+              start: AppSizes.p16,
+              end: AppSizes.p16,
+              top: AppSizes.h8,
+              bottom: AppSizes.h16,
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _LessonVideoSection(),
+                _LessonMetaSection(),
+                _LessonTabsSection(),
+              ],
+            ),
+          ),
+        ),
+        ColoredBox(
+          color: colors.sheet,
+          child: BlocSelector<LessonPlayerCubit, LessonPlayerUiState, String?>(
+            selector: (state) =>
+                state is LessonPlayerReady ? state.lessonId : null,
+            builder: (context, lessonId) {
+              return LessonPlayerNavBar(
+                onNext: () {
+                  if (lessonId == null) return;
+                  onOpenNeighbor(lessonId: lessonId, offset: 1);
+                },
+                onPrevious: () {
+                  if (lessonId == null) return;
+                  onOpenNeighbor(lessonId: lessonId, offset: -1);
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LessonVideoSection extends StatelessWidget {
+  const _LessonVideoSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<LessonPlayerCubit, LessonPlayerUiState>(
+      buildWhen: (prev, next) {
+        if (prev is! LessonPlayerReady || next is! LessonPlayerReady) {
+          return prev.runtimeType != next.runtimeType;
+        }
+        return prev.data.playback != next.data.playback ||
+            prev.data.videoUrl != next.data.videoUrl ||
+            prev.data.thumbnailAsset != next.data.thumbnailAsset ||
+            prev.isPlaying != next.isPlaying ||
+            prev.playbackProgress != next.playbackProgress ||
+            prev.positionSeconds != next.positionSeconds ||
+            prev.durationSeconds != next.durationSeconds ||
+            prev.isCompleted != next.isCompleted;
+      },
+      builder: (context, state) {
+        if (state is! LessonPlayerReady) return const SizedBox.shrink();
+        final cubit = context.read<LessonPlayerCubit>();
+        return LessonVideoPlayer(
+          thumbnailAsset: state.data.thumbnailAsset,
+          playback: state.data.playback,
+          videoUrl: state.data.videoUrl,
+          titleHint: state.data.aboutKey,
+          isPlaying: state.isPlaying,
+          progress: state.displayProgress,
+          positionLabel: state.positionLabel,
+          durationLabel: state.durationLabel,
+          startSeconds: state.resumeStartSeconds,
+          onBack: () {
+            cubit.flushProgress(reason: 'exit');
+            Navigator.of(context).maybePop();
+          },
+          onTogglePlay: cubit.togglePlay,
+          onSeek: cubit.seekTo,
+          onSkipBack: () => cubit.skipBySeconds(-15),
+          onSkipForward: () => cubit.skipBySeconds(15),
+          onPlaybackProgress: ({
+            required double currentTimeSeconds,
+            required double durationSeconds,
+            required double progress,
+            bool ended = false,
+          }) {
+            cubit.onPlaybackProgress(
+              currentTimeSeconds: currentTimeSeconds,
+              durationSeconds: durationSeconds,
+              progress: progress,
+              ended: ended,
+            );
+          },
+          onPlaybackPlay: cubit.onPlaybackPlay,
+          onPlaybackPause: cubit.onPlaybackPause,
+          onFlushProgress: () => cubit.flushProgress(reason: 'exit'),
+        );
+      },
+    );
+  }
+}
+
+class _LessonMetaSection extends StatelessWidget {
+  const _LessonMetaSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<LessonPlayerCubit, LessonPlayerUiState>(
+      buildWhen: (prev, next) {
+        if (prev is! LessonPlayerReady || next is! LessonPlayerReady) {
+          return prev.runtimeType != next.runtimeType;
+        }
+        return prev.data != next.data ||
+            prev.playbackProgress != next.playbackProgress ||
+            prev.positionSeconds != next.positionSeconds ||
+            prev.durationSeconds != next.durationSeconds ||
+            prev.isCompleted != next.isCompleted;
+      },
+      builder: (context, state) {
+        if (state is! LessonPlayerReady) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(height: AppSizes.h14),
+            LessonStatsCard(
+              data: state.data.copyWith(
+                progress: state.displayProgress,
+                durationLabelKey: state.durationLabel,
+                durationTotalLabel: state.durationLabel,
+                positionLabel: state.positionLabel,
+              ),
+            ),
+            if (lessonQuizNavTarget(state.data) != null ||
+                lessonAssignmentNavTarget(state.data) != null) ...[
+              SizedBox(height: AppSizes.h14),
+              LessonAssessmentActions(data: state.data),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _LessonTabsSection extends StatelessWidget {
+  const _LessonTabsSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(height: AppSizes.h14),
+        BlocSelector<LessonPlayerCubit, LessonPlayerUiState, LessonPlayerTab?>(
+          selector: (state) =>
+              state is LessonPlayerReady ? state.tab : null,
+          builder: (context, tab) {
+            if (tab == null) return const SizedBox.shrink();
+            return LessonPlayerTabs(
+              selected: tab,
+              onChanged: context.read<LessonPlayerCubit>().selectTab,
+            );
+          },
+        ),
+        SizedBox(height: AppSizes.h16),
+        BlocBuilder<LessonPlayerCubit, LessonPlayerUiState>(
+          buildWhen: (prev, next) {
+            if (prev is! LessonPlayerReady || next is! LessonPlayerReady) {
+              return prev.runtimeType != next.runtimeType;
+            }
+            return prev.tab != next.tab ||
+                prev.data.questions != next.data.questions ||
+                prev.data.notes != next.data.notes ||
+                prev.data.aboutKey != next.data.aboutKey ||
+                prev.data.attachments != next.data.attachments ||
+                prev.isSubmittingNote != next.isSubmittingNote ||
+                prev.isSubmittingQuestion != next.isSubmittingQuestion;
+          },
+          builder: (context, state) {
+            if (state is! LessonPlayerReady) return const SizedBox.shrink();
+            final cubit = context.read<LessonPlayerCubit>();
+            return switch (state.tab) {
+              LessonPlayerTab.about => LessonAboutTab(
+                  aboutKey: state.data.aboutKey,
+                ),
+              LessonPlayerTab.attachments => LessonAttachmentsTab(
+                  attachments: state.data.attachments,
+                ),
+              LessonPlayerTab.notes => LessonNotesTab(
+                  key: const ValueKey('lesson-notes-tab'),
+                  notes: state.notes,
+                  onSave: cubit.saveNote,
+                  enabled: !state.isSubmittingNote,
+                ),
+              LessonPlayerTab.qa => LessonQaTab(
+                  key: const ValueKey('lesson-qa-tab'),
+                  questions: state.data.questions,
+                  onSend: cubit.sendQuestion,
+                  enabled: !state.isSubmittingQuestion,
+                ),
+            };
+          },
+        ),
+      ],
     );
   }
 }

@@ -14,15 +14,28 @@ enum ServiceFormType {
 class ServiceFormField {
   const ServiceFormField({
     required this.key,
+    this.schemaId = '',
     this.type = 'text',
     this.required = false,
     this.label = '',
+    this.options = const [],
   });
 
+  /// Backend `requestFields` map key (`f.key`). Never a display label fallback
+  /// when a real key exists.
   final String key;
+
+  /// Unique schema instance id (`_id` / `id`). Used for controllers/state so
+  /// two fields that share a label (or even a key) stay independent.
+  final String schemaId;
   final String type;
   final bool required;
   final String label;
+  final List<String> options;
+
+  /// Stable local storage id. Prefers schema `_id` so duplicate labels don't
+  /// overwrite each other; falls back to the backend key.
+  String get instanceId => schemaId.isNotEmpty ? schemaId : key;
 
   bool get isFile {
     final normalized = type.toLowerCase();
@@ -30,6 +43,48 @@ class ServiceFormField {
         normalized == 'image' ||
         normalized == 'upload';
   }
+
+  bool get isNumber {
+    final normalized = type.toLowerCase();
+    final key = this.key.toLowerCase();
+    return normalized == 'number' ||
+        key == 'sessions' ||
+        key == 'sessioncount' ||
+        key == 'session_count';
+  }
+
+  bool get isDate {
+    final normalized = type.toLowerCase();
+    if (normalized == 'date' ||
+        normalized == 'datetime' ||
+        normalized == 'datetime-local') {
+      return true;
+    }
+    final key = this.key.toLowerCase();
+    final label = this.label.toLowerCase();
+    return key == 'date' ||
+        key.endsWith('_date') ||
+        key.startsWith('date_') ||
+        key.contains('deadline') ||
+        key.contains('موعد') ||
+        key.contains('تاريخ') ||
+        label.contains('تاريخ') ||
+        label.contains('موعد');
+  }
+
+  bool get isLongText {
+    final normalized = type.toLowerCase();
+    final key = this.key.toLowerCase();
+    return normalized == 'textarea' ||
+        key.contains('note') ||
+        key.contains('desc') ||
+        key.contains('topic') ||
+        key.contains('ملاحظ') ||
+        key.contains('مطلوب') ||
+        key.contains('وصف');
+  }
+
+  String get displayLabel => label.isNotEmpty ? label : key;
 }
 
 class ServiceDetailRow {
@@ -40,6 +95,24 @@ class ServiceDetailRow {
 
   final String labelKey;
   final String valueKey;
+}
+
+class TutoringMaterialItem {
+  const TutoringMaterialItem({
+    required this.id,
+    required this.title,
+    required this.fileUrl,
+    this.fileName = '',
+    this.subject = '',
+    this.instructorName = '',
+  });
+
+  final String id;
+  final String title;
+  final String fileUrl;
+  final String fileName;
+  final String subject;
+  final String instructorName;
 }
 
 class ServiceItem {
@@ -63,6 +136,7 @@ class ServiceItem {
     this.uploadHintTitleKey,
     this.organizationId,
     this.requestFormFields = const [],
+    this.tutoringMaterials = const [],
   });
 
   final String id;
@@ -89,6 +163,33 @@ class ServiceItem {
 
   /// Backend `requestFormFieldsSchema` — keys like `topic` must be posted as-is.
   final List<ServiceFormField> requestFormFields;
+  final List<TutoringMaterialItem> tutoringMaterials;
+
+  /// Groups schema rows by the backend POST key (`f.key`).
+  Map<String, List<ServiceFormField>> get requestFormFieldsByKey {
+    final byKey = <String, List<ServiceFormField>>{};
+    for (final field in requestFormFields) {
+      if (field.key.isEmpty) continue;
+      byKey.putIfAbsent(field.key, () => []).add(field);
+    }
+    return byKey;
+  }
+
+  /// One row per backend POST key. `required` is true if any instance is.
+  List<ServiceFormField> get uniqueRequestFormFields {
+    return requestFormFieldsByKey.entries.map((entry) {
+      final fields = entry.value;
+      final first = fields.first;
+      return ServiceFormField(
+        key: entry.key,
+        schemaId: first.schemaId,
+        type: first.type,
+        required: fields.any((field) => field.required),
+        label: first.label,
+        options: first.options,
+      );
+    }).toList();
+  }
 
   bool get isQuote => pricingType == ServicePricingType.quote;
 

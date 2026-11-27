@@ -10,6 +10,7 @@ import 'package:elite_academy/features/checkout/presentation/cubits/upload_recei
 import 'package:elite_academy/features/orders/domain/entities/order_create_file.dart';
 import 'package:elite_academy/features/orders/domain/entities/order_item.dart';
 import 'package:elite_academy/features/orders/domain/repositories/orders_repository.dart';
+import 'package:elite_academy/features/orders/domain/usecases/accept_order_quote_usecase.dart';
 import 'package:elite_academy/features/orders/domain/usecases/create_order_usecase.dart';
 import 'package:elite_academy/features/orders/domain/usecases/upload_order_payment_receipt_usecase.dart';
 
@@ -26,6 +27,7 @@ class _FakeOrdersRepository implements OrdersRepository {
     Map<String, dynamic>? requestFields,
     String? couponCode,
     OrderCreateFile? attachment,
+    List<OrderCreateFile> extraAttachments = const [],
   }) async {
     createCount++;
     return Success(
@@ -62,9 +64,21 @@ class _FakeOrdersRepository implements OrdersRepository {
     );
   }
 
+  int acceptCount = 0;
+
   @override
-  Future<Result<OrderItem>> acceptQuote(String id) {
-    throw UnimplementedError();
+  Future<Result<OrderItem>> acceptQuote(String id) async {
+    acceptCount++;
+    return Success(
+      OrderItem(
+        id: id,
+        kind: OrderKind.service,
+        status: OrderStatus.underReview,
+        titleKey: 'Service',
+        imageAsset: '',
+        date: '',
+      ),
+    );
   }
 
   @override
@@ -130,5 +144,40 @@ void main() {
     expect(second, isTrue);
     expect(repo.createCount, 1);
     expect(repo.uploadCount, 2);
+    expect(repo.acceptCount, 0);
+  });
+
+  test('existing quote order keeps id, accepts quote, then uploads', () async {
+    final repo = _FakeOrdersRepository()..failNextUpload = false;
+    final cubit = UploadReceiptCubit(
+      createOrderUseCase: CreateOrderUseCase(repo),
+      uploadOrderPaymentReceiptUseCase:
+          UploadOrderPaymentReceiptUseCase(repo),
+      acceptOrderQuoteUseCase: AcceptOrderQuoteUseCase(repo),
+      draft: OrderSummaryData(
+        titleKey: 'Service',
+        imageAsset: '',
+        price: '40',
+        rating: 0,
+        maxRating: 5,
+        lecturesCount: 0,
+        hoursCount: 0,
+        payment: OrderSummaryData.pendingPayment,
+        isService: true,
+        orderId: 'quote-order-1',
+        serviceId: 'service-1',
+      ),
+      paymentMethod: PaymentMethod.cliq,
+    );
+
+    final file = File('${Directory.systemTemp.path}/elite_quote_receipt.png');
+    await file.writeAsBytes(const [1, 2, 3, 4]);
+    cubit.attachReceipt(XFile(file.path));
+
+    final ok = await cubit.submit();
+    expect(ok, isTrue);
+    expect(repo.createCount, 0);
+    expect(repo.acceptCount, 1);
+    expect(repo.uploadCount, 1);
   });
 }

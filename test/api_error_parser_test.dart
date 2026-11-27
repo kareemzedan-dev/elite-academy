@@ -39,6 +39,7 @@ void main() {
       expect(failure, isA<ValidationFailure>());
       final fields = (failure as ValidationFailure).fieldErrors;
       expect(fields['email'], 'validation_required');
+      // Stored as a loc key; UI should still name the field.
     });
 
     test('maps 401 credentials to unauthorized key', () {

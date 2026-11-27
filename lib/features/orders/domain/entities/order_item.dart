@@ -69,6 +69,7 @@ class OrderItem {
     this.detailsCtaKey,
     this.discountAmount = 0,
     this.couponCode,
+    this.hasPaymentReceipt = false,
   });
 
   final String id;
@@ -90,11 +91,14 @@ class OrderItem {
   final String? detailsCtaKey;
   final double discountAmount;
   final String? couponCode;
+  final bool hasPaymentReceipt;
 
   bool get isCourse => kind == OrderKind.course;
   bool get hasPriceOffer => status == OrderStatus.priceOffer;
+  bool get canUploadPaymentReceipt =>
+      status == OrderStatus.underReview && !hasPaymentReceipt;
 
-  OrderItem copyWith({OrderStatus? status}) {
+  OrderItem copyWith({OrderStatus? status, bool? hasPaymentReceipt}) {
     return OrderItem(
       id: id,
       kind: kind,
@@ -113,6 +117,7 @@ class OrderItem {
       detailsCtaKey: detailsCtaKey,
       discountAmount: discountAmount,
       couponCode: couponCode,
+      hasPaymentReceipt: hasPaymentReceipt ?? this.hasPaymentReceipt,
     );
   }
 }

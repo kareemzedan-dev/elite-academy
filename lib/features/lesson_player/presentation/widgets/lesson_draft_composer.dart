@@ -6,26 +6,25 @@ import 'package:elite_academy/core/utils/app_sizes.dart';
 import 'package:elite_academy/core/widgets/primary_button.dart';
 
 /// Shared multiline draft field + limit hint + action button used by Notes / Q&A.
+///
+/// Text lives only in this State so parent Cubit/video rebuilds cannot reset
+/// the field or steal keyboard focus after every character.
 class LessonDraftComposer extends StatefulWidget {
   const LessonDraftComposer({
     super.key,
     required this.hint,
     required this.limitLabel,
     required this.actionLabel,
-    required this.draft,
-    required this.onDraftChanged,
     required this.onSubmit,
-    required this.canSubmit,
+    this.enabled = true,
     this.actionWidth,
   });
 
   final String hint;
   final String limitLabel;
   final String actionLabel;
-  final String draft;
-  final ValueChanged<String> onDraftChanged;
-  final VoidCallback onSubmit;
-  final bool canSubmit;
+  final Future<bool> Function(String text) onSubmit;
+  final bool enabled;
   final double? actionWidth;
 
   @override
@@ -34,28 +33,48 @@ class LessonDraftComposer extends StatefulWidget {
 
 class _LessonDraftComposerState extends State<LessonDraftComposer> {
   late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+  var _submitting = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.draft);
+    _controller = TextEditingController();
+    _focusNode = FocusNode();
+    _controller.addListener(_onTextChanged);
   }
 
-  @override
-  void didUpdateWidget(covariant LessonDraftComposer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.draft != _controller.text) {
-      _controller.value = TextEditingValue(
-        text: widget.draft,
-        selection: TextSelection.collapsed(offset: widget.draft.length),
-      );
-    }
+  void _onTextChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_onTextChanged);
     _controller.dispose();
+    _focusNode.dispose();
     super.dispose();
+  }
+
+  bool get _canSubmit {
+    final text = _controller.text.trim();
+    return widget.enabled &&
+        !_submitting &&
+        text.isNotEmpty &&
+        text.length <= 1000;
+  }
+
+  Future<void> _submit() async {
+    if (!_canSubmit) return;
+    final text = _controller.text.trim();
+    setState(() => _submitting = true);
+    final ok = await widget.onSubmit(text);
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    if (ok) {
+      _controller.clear();
+      _focusNode.requestFocus();
+    }
   }
 
   @override
@@ -82,10 +101,11 @@ class _LessonDraftComposerState extends State<LessonDraftComposer> {
         children: [
           TextField(
             controller: _controller,
+            focusNode: _focusNode,
             minLines: 3,
             maxLines: 5,
             maxLength: 1000,
-            onChanged: widget.onDraftChanged,
+            enabled: widget.enabled && !_submitting,
             style: StylesManager.subtitleRegular(colors.onSurface)
                 .copyWith(fontSize: AppSizes.sp13),
             decoration: InputDecoration(
@@ -124,7 +144,8 @@ class _LessonDraftComposerState extends State<LessonDraftComposer> {
               width: widget.actionWidth,
               child: PrimaryButton(
                 label: widget.actionLabel,
-                onPressed: widget.canSubmit ? widget.onSubmit : null,
+                isLoading: _submitting,
+                onPressed: _canSubmit ? _submit : null,
               ),
             ),
           ),

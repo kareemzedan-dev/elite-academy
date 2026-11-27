@@ -46,6 +46,7 @@ class OrdersRepositoryImpl implements OrdersRepository {
     Map<String, dynamic>? requestFields,
     String? couponCode,
     OrderCreateFile? attachment,
+    List<OrderCreateFile> extraAttachments = const [],
   }) async {
     try {
       return Success(
@@ -56,6 +57,7 @@ class OrdersRepositoryImpl implements OrdersRepository {
           requestFields: requestFields,
           couponCode: couponCode,
           attachment: attachment,
+          extraAttachments: extraAttachments,
         ),
       );
     } on ApiException catch (e) {

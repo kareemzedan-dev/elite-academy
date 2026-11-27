@@ -65,6 +65,7 @@ class OrderSummaryData {
     this.couponCode,
     this.discountAmount,
     this.attachment,
+    this.extraAttachments = const [],
   }) : originalPrice = originalPrice ?? price;
 
   final String titleKey;
@@ -90,6 +91,7 @@ class OrderSummaryData {
   final String? couponCode;
   final double? discountAmount;
   final OrderCreateFile? attachment;
+  final List<OrderCreateFile> extraAttachments;
 
   String get orderType => isService ? 'service' : 'course';
 
@@ -112,6 +114,7 @@ class OrderSummaryData {
     String? couponCode,
     double? discountAmount,
     OrderCreateFile? attachment,
+    List<OrderCreateFile>? extraAttachments,
     bool clearCouponCode = false,
     bool clearDiscountAmount = false,
     bool clearOrderId = false,
@@ -141,6 +144,7 @@ class OrderSummaryData {
           ? null
           : (discountAmount ?? this.discountAmount),
       attachment: clearAttachment ? null : (attachment ?? this.attachment),
+      extraAttachments: extraAttachments ?? this.extraAttachments,
     );
   }
 
@@ -183,6 +187,7 @@ class OrderSummaryData {
     String? orderId,
     Map<String, dynamic>? requestFields,
     OrderCreateFile? attachment,
+    List<OrderCreateFile> extraAttachments = const [],
   }) {
     final price = service.startingPrice ?? service.listPrice ?? '0.00';
     return OrderSummaryData(
@@ -201,6 +206,7 @@ class OrderSummaryData {
       serviceId: service.id,
       requestFields: requestFields,
       attachment: attachment,
+      extraAttachments: extraAttachments,
     );
   }
 }

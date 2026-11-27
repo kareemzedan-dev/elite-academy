@@ -729,34 +729,12 @@ class LessonPlayerCubit extends Cubit<LessonPlayerUiState> {
     }
   }
 
-  void setNoteDraft(String value) {
+  Future<bool> saveNote(String raw) async {
     final current = state;
-    if (current is! LessonPlayerReady) return;
-    emit(
-      current.copyWith(
-        noteDraft: value,
-        clearNoteFailure: true,
-      ),
-    );
-  }
+    if (current is! LessonPlayerReady || current.isSubmittingNote) return false;
 
-  void setQuestionDraft(String value) {
-    final current = state;
-    if (current is! LessonPlayerReady) return;
-    emit(
-      current.copyWith(
-        questionDraft: value,
-        clearQuestionFailure: true,
-      ),
-    );
-  }
-
-  Future<void> saveNote() async {
-    final current = state;
-    if (current is! LessonPlayerReady || !current.canSaveNote) return;
-
-    final content = current.noteDraft.trim();
-    if (content.isEmpty || content.length > 1000) return;
+    final content = raw.trim();
+    if (content.isEmpty || content.length > 1000) return false;
 
     emit(
       current.copyWith(
@@ -770,6 +748,7 @@ class LessonPlayerCubit extends Cubit<LessonPlayerUiState> {
       content: content,
     );
 
+    var created = false;
     await createResult.fold(
       onFailure: (failure) async {
         final latest = state;
@@ -782,6 +761,7 @@ class LessonPlayerCubit extends Cubit<LessonPlayerUiState> {
         );
       },
       onSuccess: (_) async {
+        created = true;
         final listResult = await _getLessonNotesUseCase(current.lessonId);
         final latest = state;
         if (latest is! LessonPlayerReady) return;
@@ -813,14 +793,17 @@ class LessonPlayerCubit extends Cubit<LessonPlayerUiState> {
         );
       },
     );
+    return created;
   }
 
-  Future<void> sendQuestion() async {
+  Future<bool> sendQuestion(String raw) async {
     final current = state;
-    if (current is! LessonPlayerReady || !current.canSendQuestion) return;
+    if (current is! LessonPlayerReady || current.isSubmittingQuestion) {
+      return false;
+    }
 
-    final questionText = current.questionDraft.trim();
-    if (questionText.isEmpty || questionText.length > 1000) return;
+    final questionText = raw.trim();
+    if (questionText.isEmpty || questionText.length > 1000) return false;
 
     emit(
       current.copyWith(
@@ -834,6 +817,7 @@ class LessonPlayerCubit extends Cubit<LessonPlayerUiState> {
       questionText: questionText,
     );
 
+    var created = false;
     await createResult.fold(
       onFailure: (failure) async {
         final latest = state;
@@ -846,6 +830,7 @@ class LessonPlayerCubit extends Cubit<LessonPlayerUiState> {
         );
       },
       onSuccess: (_) async {
+        created = true;
         final listResult =
             await _getLessonQuestionsUseCase(current.lessonId);
         final latest = state;
@@ -879,6 +864,7 @@ class LessonPlayerCubit extends Cubit<LessonPlayerUiState> {
         );
       },
     );
+    return created;
   }
 
   Future<void> _reportProgress({

@@ -176,13 +176,13 @@ class OrderSummaryCubit extends Cubit<OrderSummaryState> {
     ));
   }
 
-  /// Snapshot for the receipt step — still no backend order.
+  /// Snapshot for the receipt step. Keeps [OrderSummaryData.orderId] when
+  /// paying an existing quote / pending order.
   OrderSummaryData checkoutDraft() {
     final code = state.couponAppliedLocally
         ? state.couponCode.trim()
         : (state.data.couponCode?.trim() ?? '');
     return state.data.copyWith(
-      clearOrderId: true,
       couponCode: code.isEmpty ? null : code,
       clearCouponCode: code.isEmpty,
     );

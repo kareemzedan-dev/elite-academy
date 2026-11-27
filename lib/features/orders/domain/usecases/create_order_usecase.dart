@@ -15,6 +15,7 @@ class CreateOrderUseCase {
     Map<String, dynamic>? requestFields,
     String? couponCode,
     OrderCreateFile? attachment,
+    List<OrderCreateFile> extraAttachments = const [],
   }) {
     return _repository.createOrder(
       type: type,
@@ -23,6 +24,7 @@ class CreateOrderUseCase {
       requestFields: requestFields,
       couponCode: couponCode,
       attachment: attachment,
+      extraAttachments: extraAttachments,
     );
   }
 }

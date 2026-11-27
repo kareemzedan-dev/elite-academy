@@ -25,6 +25,7 @@ import 'package:elite_academy/features/checkout/presentation/widgets/order_confi
 import 'package:elite_academy/features/home/presentation/views/shell_tab_navigator.dart';
 import 'package:elite_academy/features/orders/domain/usecases/create_order_usecase.dart';
 import 'package:elite_academy/features/services/domain/entities/service_item.dart';
+import 'package:elite_academy/features/services/domain/usecases/get_service_by_id_usecase.dart';
 import 'package:elite_academy/features/services/presentation/cubits/service_request_cubit.dart';
 import 'package:elite_academy/features/services/presentation/widgets/service_shared_widgets.dart';
 
@@ -41,6 +42,7 @@ class ServiceRequestView extends StatelessWidget {
       create: (_) => ServiceRequestCubit(
         service: service,
         createOrderUseCase: context.read<CreateOrderUseCase>(),
+        getServiceByIdUseCase: context.read<GetServiceByIdUseCase>(),
       ),
       child: const _ServiceRequestBody(),
     );
@@ -53,6 +55,11 @@ class _ServiceRequestBody extends StatelessWidget {
   Future<void> _submit(BuildContext context) async {
     final cubit = context.read<ServiceRequestCubit>();
     final service = cubit.state.service;
+    debugPrint(
+      '[OrderFlowDebug] submit button handler canSubmit=${cubit.state.canSubmit} '
+      'isQuote=${service.isQuote}',
+    );
+    cubit.debugLogSubmitSnapshot('button-handler');
 
     if (!cubit.state.canSubmit) return;
 
@@ -72,6 +79,7 @@ class _ServiceRequestBody extends StatelessWidget {
               service,
               requestFields: fields,
               attachment: cubit.attachmentFromPickedFile(),
+              extraAttachments: cubit.extraAttachmentsFromPickedFiles(),
             ),
           ),
         ),
@@ -101,11 +109,11 @@ class _ServiceRequestBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     final isDark = context.isDarkMode;
     final cubit = context.watch<ServiceRequestCubit>();
     final state = cubit.state;
     final service = state.service;
+    cubit.debugLogFormRebuild(reason: 'ServiceRequestBody.build');
 
     return BlocListener<ServiceRequestCubit, ServiceRequestState>(
       listenWhen: (previous, current) =>
@@ -158,7 +166,18 @@ class _ServiceRequestBody extends StatelessWidget {
           children: [
             ServiceSummaryCard(service: service),
             SizedBox(height: AppSizes.h20),
-            if (service.formType == ServiceFormType.lessons) ...[
+            if (state.isLoadingSchema)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 16),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (service.requestFormFields.isNotEmpty) ...[
+              ..._schemaFields(context, cubit, state, isDark),
+              if (service.requestFormFields.every((f) => !f.isFile)) ...[
+                SizedBox(height: AppSizes.h16),
+                _uploadSection(context, cubit, state, isDark),
+              ],
+            ] else if (service.formType == ServiceFormType.lessons) ...[
               const ServiceFormSectionHeader(
                 labelKey: 'service_form_subject_label',
               ),
@@ -204,52 +223,359 @@ class _ServiceRequestBody extends StatelessWidget {
                 maxLines: 6,
               ),
               SizedBox(height: AppSizes.h16),
-              ServiceFormSectionHeader(
-                labelKey: service.uploadLabelKey ??
-                    'service_form_upload_instructions_label',
-                iconAsset: AssetsManager.assignmentUploadIcon,
-              ),
-              SizedBox(height: AppSizes.h10),
-              Container(
-                padding: EdgeInsets.all(AppSizes.p12),
-                decoration: BoxDecoration(
-                  color: isDark ? colors.surface : ColorsManager.lightGray,
-                  borderRadius: BorderRadius.circular(AppSizes.r16),
-                ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    AbsorbPointer(
-                      absorbing: state.isPickingFile,
-                      child: AppUploadZone(
-                        onTap: cubit.pickFile,
-                        hintTitleKey: service.uploadHintTitleKey ??
-                            'service_form_upload_instructions_title',
-                        hintActionKey: 'upload_receipt_hint_action',
-                        formatsKey: 'upload_receipt_hint_formats',
-                        preview: state.uploadedFile == null
-                            ? null
-                            : _SelectedImagePreview(
-                                file: state.uploadedFile!,
-                                onChange: cubit.pickFile,
-                                onRemove: cubit.clearFile,
-                              ),
-                      ),
-                    ),
-                    if (state.isPickingFile)
-                      const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: CircularProgressIndicator(),
-                      ),
-                  ],
-                ),
-              ),
+              _uploadSection(context, cubit, state, isDark),
             ],
           ],
         ),
       ),
     );
   }
+
+  List<Widget> _schemaFields(
+    BuildContext context,
+    ServiceRequestCubit cubit,
+    ServiceRequestState state,
+    bool isDark,
+  ) {
+    final fields = state.service.requestFormFields
+        .where((field) => field.key.isNotEmpty)
+        .toList();
+    final widgets = <Widget>[];
+    for (var i = 0; i < fields.length; i++) {
+      final field = fields[i];
+      if (i > 0) widgets.add(SizedBox(height: AppSizes.h16));
+      widgets.add(
+        ServiceFormSectionHeader(
+          labelKey: _schemaFieldTitle(context, field),
+          iconAsset: field.isFile
+              ? AssetsManager.documentIcon
+              : (field.isDate
+                  ? AssetsManager.medalStarIcon
+                  : AssetsManager.briefcaseIcon),
+        ),
+      );
+      widgets.add(SizedBox(height: AppSizes.h10));
+      if (field.isFile) {
+        cubit.debugLogFieldRender(
+          field: field,
+          widgetKind: 'file',
+          controller: null,
+        );
+        widgets.add(
+          _SchemaFileField(
+            field: field,
+            file: state.fieldFiles[field.instanceId],
+            isPicking: state.isPickingFile,
+            onPick: () => cubit.pickFieldFile(field),
+            onRemove: () => cubit.clearFieldFile(field),
+          ),
+        );
+      } else if (field.isDate) {
+        cubit.debugLogFieldRender(
+          field: field,
+          widgetKind: 'date',
+          controller: null,
+        );
+        widgets.add(
+          _SchemaDateField(
+            value: state.fieldValueFor(field),
+            hint: field.displayLabel,
+            onPick: () => _pickDate(context, cubit, field.instanceId),
+          ),
+        );
+      } else if (field.options.isNotEmpty) {
+        cubit.debugLogFieldRender(
+          field: field,
+          widgetKind: 'dropdown',
+          controller: null,
+        );
+        widgets.add(
+          _SchemaDropdown(
+            value: state.fieldValueFor(field),
+            options: field.options,
+            onChanged: (value) => cubit.setFieldValue(field.instanceId, value),
+          ),
+        );
+      } else {
+        final controller = cubit.controllerFor(field);
+        cubit.debugLogFieldRender(
+          field: field,
+          widgetKind: 'text',
+          controller: controller,
+        );
+        widgets.add(
+          _ServiceTextField(
+            hintKey: field.displayLabel,
+            controller: controller,
+            minLines: field.isLongText ? 4 : 1,
+            maxLines: field.isLongText ? 6 : 1,
+            onChanged: (_) {
+              cubit.debugLogTyped(field);
+              cubit.syncControllersIntoState();
+            },
+          ),
+        );
+      }
+    }
+    return widgets;
+  }
+
+  String _schemaFieldTitle(BuildContext context, ServiceFormField field) {
+    final label = field.displayLabel;
+    if (field.required) return label;
+    return '$label (${context.displayText('field_optional')})';
+  }
+
+  Future<void> _pickDate(
+    BuildContext context,
+    ServiceRequestCubit cubit,
+    String key,
+  ) async {
+    final now = DateTime.now();
+    final current = cubit.state.fieldValues[key];
+    final parsed = DateTime.tryParse(current ?? '');
+    final picked = await showDatePicker(
+      context: context,
+      locale: context.locale,
+      initialDate: parsed ?? now,
+      firstDate: DateTime(now.year - 10),
+      lastDate: DateTime(now.year + 5, 12, 31),
+      helpText: context.tr('service_form_pick_date'),
+    );
+    if (picked == null) return;
+    final value =
+        '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+    cubit.setFieldValue(key, value);
+  }
+
+  Widget _uploadSection(
+    BuildContext context,
+    ServiceRequestCubit cubit,
+    ServiceRequestState state,
+    bool isDark,
+  ) {
+    final colors = context.appColors;
+    final service = state.service;
+    return Column(
+      children: [
+        ServiceFormSectionHeader(
+          labelKey: service.uploadLabelKey ??
+              'service_form_upload_instructions_label',
+          iconAsset: AssetsManager.assignmentUploadIcon,
+        ),
+        SizedBox(height: AppSizes.h10),
+        Container(
+          padding: EdgeInsets.all(AppSizes.p12),
+          decoration: BoxDecoration(
+            color: isDark ? colors.surface : ColorsManager.lightGray,
+            borderRadius: BorderRadius.circular(AppSizes.r16),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              AbsorbPointer(
+                absorbing: state.isPickingFile,
+                child: AppUploadZone(
+                  onTap: cubit.pickFile,
+                  hintTitleKey: service.uploadHintTitleKey ??
+                      'service_form_upload_instructions_title',
+                  hintActionKey: 'upload_receipt_hint_action',
+                  formatsKey: 'upload_receipt_hint_formats',
+                  preview: state.uploadedFile == null
+                      ? null
+                      : _SelectedImagePreview(
+                          file: state.uploadedFile!,
+                          onChange: cubit.pickFile,
+                          onRemove: cubit.clearFile,
+                        ),
+                ),
+              ),
+              if (state.isPickingFile)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: CircularProgressIndicator(),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SchemaFileField extends StatelessWidget {
+  const _SchemaFileField({
+    required this.field,
+    required this.file,
+    required this.isPicking,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  final ServiceFormField field;
+  final XFile? file;
+  final bool isPicking;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return AbsorbPointer(
+      absorbing: isPicking,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          AppUploadZone(
+            onTap: onPick,
+            hintTitleKey: field.displayLabel,
+            hintActionKey: 'upload_receipt_hint_action',
+            formatsKey: 'upload_receipt_hint_formats',
+            preview: file == null
+                ? null
+                : _SelectedImagePreview(
+                    file: file!,
+                    onChange: onPick,
+                    onRemove: onRemove,
+                  ),
+          ),
+          if (isPicking)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatStoredDate(BuildContext context, String value) {
+  final parsed = DateTime.tryParse(value);
+  if (parsed == null) return value;
+  return DateFormat.yMMMd(context.locale.toString()).format(parsed);
+}
+
+class _SchemaDateField extends StatelessWidget {
+  const _SchemaDateField({
+    required this.value,
+    required this.hint,
+    required this.onPick,
+  });
+
+  final String value;
+  final String hint;
+  final VoidCallback onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final isDark = context.isDarkMode;
+    return InkWell(
+      onTap: onPick,
+      borderRadius: BorderRadius.circular(AppSizes.r16),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          hintText: hint,
+          filled: true,
+          fillColor: isDark ? colors.surface : ColorsManager.white,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppSizes.r16),
+            borderSide: BorderSide(color: colors.tileBorder),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppSizes.r16),
+            borderSide: BorderSide(color: colors.tileBorder),
+          ),
+          contentPadding: EdgeInsets.all(AppSizes.p14),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                value.isEmpty
+                    ? (hint.isNotEmpty
+                        ? hint
+                        : context.tr('service_form_pick_date'))
+                    : _formatStoredDate(context, value),
+                style: StylesManager.subtitleRegular(
+                  value.isEmpty ? colors.subtitle : colors.onSurface,
+                ).copyWith(fontSize: AppSizes.sp13),
+              ),
+            ),
+            Icon(
+              Icons.calendar_today_outlined,
+              size: AppSizes.sp16,
+              color: ColorsManager.primary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SchemaDropdown extends StatelessWidget {
+  const _SchemaDropdown({
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final String value;
+  final List<String> options;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final isDark = context.isDarkMode;
+    final items = value.isNotEmpty && !options.contains(value)
+        ? [value, ...options]
+        : options;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: AppSizes.p14),
+      decoration: BoxDecoration(
+        color: isDark ? colors.surface : ColorsManager.lightGray,
+        borderRadius: BorderRadius.circular(AppSizes.r16),
+        border: Border.all(color: colors.tileBorder),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: value.isEmpty ? null : value,
+          hint: Text(
+            context.tr('service_form_specialty_hint'),
+            style: StylesManager.subtitleRegular(colors.subtitle)
+                .copyWith(fontSize: AppSizes.sp13),
+          ),
+          isExpanded: true,
+          items: items
+              .map(
+                (item) => DropdownMenuItem(
+                  value: item,
+                  child: Text(
+                    item,
+                    style: StylesManager.languageLabel(colors.onSurface)
+                        .copyWith(fontSize: AppSizes.sp14),
+                  ),
+                ),
+              )
+              .toList(),
+          onChanged: (item) {
+            if (item != null) onChanged(item);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+bool _isImageFile(String name) {
+  final lower = name.toLowerCase();
+  return lower.endsWith('.png') ||
+      lower.endsWith('.jpg') ||
+      lower.endsWith('.jpeg') ||
+      lower.endsWith('.webp') ||
+      lower.endsWith('.gif');
 }
 
 class _SelectedImagePreview extends StatelessWidget {
@@ -269,13 +595,25 @@ class _SelectedImagePreview extends StatelessWidget {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(AppSizes.r12),
-          child: Image.file(
-            File(file.path),
-            height: AppSizes.h(160),
-            width: double.infinity,
-            fit: BoxFit.cover,
-            matchTextDirection: false,
-          ),
+          child: _isImageFile(file.name)
+              ? Image.file(
+                  File(file.path),
+                  height: AppSizes.h(160),
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  matchTextDirection: false,
+                )
+              : Container(
+                  height: AppSizes.h(88),
+                  width: double.infinity,
+                  alignment: Alignment.center,
+                  color: context.appColors.surface,
+                  child: Icon(
+                    Icons.insert_drive_file_outlined,
+                    size: AppSizes.sp32,
+                    color: ColorsManager.primary,
+                  ),
+                ),
         ),
         SizedBox(height: AppSizes.h8),
         Text(
@@ -323,6 +661,7 @@ class _ServiceTextField extends StatelessWidget {
   const _ServiceTextField({
     required this.hintKey,
     required this.onChanged,
+    this.controller,
     this.minLines = 1,
     this.maxLines = 1,
     this.prefixIconAsset,
@@ -330,6 +669,7 @@ class _ServiceTextField extends StatelessWidget {
 
   final String hintKey;
   final ValueChanged<String> onChanged;
+  final TextEditingController? controller;
   final int minLines;
   final int maxLines;
   final String? prefixIconAsset;
@@ -340,6 +680,7 @@ class _ServiceTextField extends StatelessWidget {
     final isDark = context.isDarkMode;
 
     return TextField(
+      controller: controller,
       minLines: minLines,
       maxLines: maxLines,
       onChanged: onChanged,

@@ -102,6 +102,8 @@ class ApiConstants {
 
   // Orders
   static const String studentOrders = '$apiPrefix/student/orders';
+  static const String studentOrderRequestFile =
+      '$apiPrefix/student/orders/request-file';
   static String studentOrderById(String id) => '$apiPrefix/student/orders/$id';
   static String studentOrderAcceptQuote(String id) =>
       '$apiPrefix/student/orders/$id/accept-quote';

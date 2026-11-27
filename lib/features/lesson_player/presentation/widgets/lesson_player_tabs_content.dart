@@ -191,17 +191,13 @@ class LessonNotesTab extends StatelessWidget {
   const LessonNotesTab({
     super.key,
     required this.notes,
-    required this.draft,
-    required this.onDraftChanged,
     required this.onSave,
-    required this.canSave,
+    this.enabled = true,
   });
 
   final List<LessonNote> notes;
-  final String draft;
-  final ValueChanged<String> onDraftChanged;
-  final VoidCallback onSave;
-  final bool canSave;
+  final Future<bool> Function(String text) onSave;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -214,10 +210,8 @@ class LessonNotesTab extends StatelessWidget {
           hint: context.tr('lesson_player_note_hint'),
           limitLabel: context.tr('lesson_player_note_limit'),
           actionLabel: context.tr('lesson_player_save_note'),
-          draft: draft,
-          onDraftChanged: onDraftChanged,
           onSubmit: onSave,
-          canSubmit: canSave,
+          enabled: enabled,
           actionWidth: AppSizes.w(160),
         ),
         SizedBox(height: AppSizes.h16),
@@ -283,17 +277,13 @@ class LessonQaTab extends StatelessWidget {
   const LessonQaTab({
     super.key,
     required this.questions,
-    required this.draft,
-    required this.onDraftChanged,
     required this.onSend,
-    required this.canSend,
+    this.enabled = true,
   });
 
   final List<LessonQuestion> questions;
-  final String draft;
-  final ValueChanged<String> onDraftChanged;
-  final VoidCallback onSend;
-  final bool canSend;
+  final Future<bool> Function(String text) onSend;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -306,10 +296,8 @@ class LessonQaTab extends StatelessWidget {
           hint: context.tr('lesson_player_qa_hint'),
           limitLabel: context.tr('lesson_player_note_limit'),
           actionLabel: context.tr('lesson_player_send_question'),
-          draft: draft,
-          onDraftChanged: onDraftChanged,
           onSubmit: onSend,
-          canSubmit: canSend,
+          enabled: enabled,
         ),
         SizedBox(height: AppSizes.h16),
         Text(

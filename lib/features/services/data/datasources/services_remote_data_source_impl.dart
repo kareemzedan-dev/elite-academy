@@ -67,7 +67,15 @@ class ServicesRemoteDataSourceImpl implements ServicesRemoteDataSource {
     try {
       final response = await _client.get(ApiConstants.guestServiceById(id));
       final data = ApiClient.dataAsMap(response);
-      if (data != null && data.isNotEmpty) {
+      debugPrint(
+        '[ServicesDebug] getById guest keys=${data?.keys.toList()} '
+        'id=${data?['_id'] ?? data?['id']}',
+      );
+      if (data != null &&
+          data.isNotEmpty &&
+          ((data['_id'] ?? data['id'] ?? data['title']) != null ||
+              data['requestFormFieldsSchema'] != null ||
+              data['service'] is Map)) {
         return ServiceModel.fromJson(data);
       }
     } catch (_) {
@@ -75,6 +83,10 @@ class ServicesRemoteDataSourceImpl implements ServicesRemoteDataSource {
     }
     final response = await _client.get(ApiConstants.studentServiceById(id));
     final data = ApiClient.dataAsMap(response) ?? const <String, dynamic>{};
+    debugPrint(
+      '[ServicesDebug] getById student keys=${data.keys.toList()} '
+      'id=${data['_id'] ?? data['id']}',
+    );
     return ServiceModel.fromJson(data);
   }
 }

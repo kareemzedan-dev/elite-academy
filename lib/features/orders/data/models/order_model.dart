@@ -20,6 +20,7 @@ class OrderModel extends OrderItem {
     super.detailsCtaKey,
     super.discountAmount,
     super.couponCode,
+    super.hasPaymentReceipt,
   });
 
   factory OrderModel.fromJson(Map<String, dynamic> json) {
@@ -100,6 +101,12 @@ class OrderModel extends OrderItem {
         ? discountRaw.toDouble()
         : double.tryParse(discountRaw?.toString() ?? '') ?? 0;
     final couponRaw = json['couponCode']?.toString().trim();
+    final receiptUrl = json['paymentReceiptUrl']?.toString().trim() ?? '';
+    final hasReceiptAttachment = attachmentList.any((a) {
+      final kindName = (a['kind'] ?? '').toString();
+      final url = (a['fileUrl'] ?? a['url'] ?? a['path'])?.toString() ?? '';
+      return kindName == 'receipt' && url.isNotEmpty;
+    });
 
     final courseIdRaw = json['courseId'] ?? courseMap?['_id'] ?? courseMap?['id'];
     final courseId = _mongoId(courseIdRaw);
@@ -136,6 +143,7 @@ class OrderModel extends OrderItem {
           : 'orders_cta_request_details',
       discountAmount: discountAmount,
       couponCode: (couponRaw == null || couponRaw.isEmpty) ? null : couponRaw,
+      hasPaymentReceipt: receiptUrl.isNotEmpty || hasReceiptAttachment,
     );
   }
 
