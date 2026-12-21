@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:elite_academy/core/error/api_message_localizer.dart';
 import 'package:elite_academy/core/error/failures.dart';
 
@@ -13,7 +14,10 @@ class ApiErrorParser {
       case DioExceptionType.receiveTimeout:
         return const TimeoutFailure();
       case DioExceptionType.connectionError:
-        return const NetworkFailure();
+      case DioExceptionType.badCertificate:
+      case DioExceptionType.unknown:
+      case DioExceptionType.transformTimeout:
+        return _fromTransport(error);
       case DioExceptionType.badResponse:
         return fromResponse(
           statusCode: error.response?.statusCode,
@@ -21,11 +25,34 @@ class ApiErrorParser {
         );
       case DioExceptionType.cancel:
         return const UnknownFailure(message: 'error_unknown');
-      case DioExceptionType.badCertificate:
-      case DioExceptionType.unknown:
-      case DioExceptionType.transformTimeout:
-        return const NetworkFailure();
     }
+  }
+
+  static Failure _fromTransport(DioException error) {
+    debugPrint(
+      '[Api] ${error.type} ${error.requestOptions.method} '
+      '${error.requestOptions.uri} status=${error.response?.statusCode} '
+      'err=${error.error} msg=${error.message}',
+    );
+    final text = '${error.error ?? ''} ${error.message ?? ''}'.toLowerCase();
+    final sslExpired = text.contains('certificate has expired') ||
+        text.contains('certificate_verify_failed') ||
+        error.type == DioExceptionType.badCertificate;
+    if (sslExpired) {
+      return const ServerFailure(message: 'error_ssl_expired');
+    }
+    final offline = text.contains('failed host lookup') ||
+        text.contains('network is unreachable') ||
+        text.contains('no address associated') ||
+        text.contains('nodename nor servname') ||
+        text.contains('software caused connection abort');
+    if (offline) {
+      return const NetworkFailure();
+    }
+    return ServerFailure(
+      message: 'error_server',
+      statusCode: error.response?.statusCode,
+    );
   }
 
   static Failure fromResponse({

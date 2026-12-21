@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:elite_academy/core/error/failures.dart';
 import 'package:elite_academy/features/authentication/domain/usecases/reset_password_usecase.dart';
 import 'package:elite_academy/features/authentication/presentation/cubits/auth_form_states.dart';
 import 'package:elite_academy/features/authentication/presentation/cubits/login_state.dart';
@@ -20,6 +21,15 @@ class NewPasswordCubit extends Cubit<NewPasswordState> {
 
   Future<bool> submit() async {
     if (!(formKey.currentState?.validate() ?? false)) return false;
+    if (resetToken.trim().isEmpty) {
+      emit(
+        state.copyWith(
+          status: AuthStatus.error,
+          failure: const ServerFailure(message: 'error_token_expired'),
+        ),
+      );
+      return false;
+    }
     emit(state.copyWith(status: AuthStatus.loading, clearFailure: true));
 
     final result = await _resetPasswordUseCase(

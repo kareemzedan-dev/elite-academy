@@ -1,5 +1,9 @@
 enum OtpFlow { register, resetPassword }
 
+extension OtpFlowApi on OtpFlow {
+  String get purpose => this == OtpFlow.resetPassword ? 'reset' : 'register';
+}
+
 class OtpVerificationArgs {
   const OtpVerificationArgs({
     required this.email,

@@ -48,6 +48,9 @@ String? toErrorLocKey(String? raw) {
       return 'error_rate_limit';
     case 'network_error':
       return 'error_network';
+    case 'certificate_has_expired':
+    case 'certificate_verify_failed':
+      return 'error_ssl_expired';
     case 'timeout':
       return 'error_timeout';
   }

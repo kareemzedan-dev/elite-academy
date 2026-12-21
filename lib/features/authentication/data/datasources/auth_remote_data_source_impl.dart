@@ -99,26 +99,36 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   Future<OtpVerificationResultEntity> verifyOtp({
     required String email,
     required String code,
+    required String purpose,
   }) async {
     final response = await _client.post(
       ApiConstants.authVerifyOtp,
-      data: {'email': email, 'code': code},
+      data: {'email': email, 'code': code, 'purpose': purpose},
     );
     final data = _authPayload(response);
     final body = response.data;
     final root = body is Map
         ? Map<String, dynamic>.from(body)
         : const <String, dynamic>{};
+    final rawReset = (data['resetToken'] ?? root['resetToken'])?.toString().trim();
     return OtpVerificationResultEntity(
       token: ApiClient.extractToken(data) ?? ApiClient.extractToken(root),
-      resetToken: (data['resetToken'] ?? root['resetToken'])?.toString(),
+      resetToken: (rawReset == null || rawReset.isEmpty || rawReset == 'null')
+          ? null
+          : rawReset,
       user: UserModel.tryParse(data) ?? UserModel.tryParse(root),
     );
   }
 
   @override
-  Future<void> resendOtp({required String email}) async {
-    await _client.post(ApiConstants.authResendOtp, data: {'email': email});
+  Future<void> resendOtp({
+    required String email,
+    required String purpose,
+  }) async {
+    await _client.post(
+      ApiConstants.authResendOtp,
+      data: {'email': email, 'purpose': purpose},
+    );
   }
 
   @override

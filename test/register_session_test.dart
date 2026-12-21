@@ -40,10 +40,14 @@ class _VerifyOtp extends VerifyOtpUseCase {
   Future<Result<OtpVerificationResultEntity>> call({
     required String email,
     required String code,
+    required String purpose,
   }) async {
     calls++;
+    lastPurpose = purpose;
     return Success(result);
   }
+
+  String? lastPurpose;
 }
 
 class _ResendOtp extends ResendOtpUseCase {
@@ -128,6 +132,7 @@ void main() {
 
     expect(ok, isTrue);
     expect(verifyOtp.calls, 1);
+    expect(verifyOtp.lastPurpose, 'register');
     expect(login.calls, 1);
     expect(storage.token, 'signup-login-jwt');
     expect(storage.isGuest, isFalse);
@@ -167,7 +172,20 @@ void main() {
 
     expect(ok, isTrue);
     expect(login.calls, 0);
+    expect(verifyOtp.lastPurpose, 'reset');
     expect(cubit.state.resetToken, 'reset');
+  });
+
+  test('reset-password OTP without resetToken does not continue', () async {
+    verifyOtp.result = const OtpVerificationResultEntity();
+    await replaceCubit(flow: OtpFlow.resetPassword, password: null);
+    cubit.onCodeChanged('123456');
+
+    final ok = await cubit.submit();
+
+    expect(ok, isFalse);
+    expect(cubit.state.status, AuthStatus.error);
+    expect(cubit.state.resetToken, isNull);
   });
 
   test('Sign Up then session is authenticated like Login', () async {

@@ -150,11 +150,11 @@ class _OtpBody extends StatelessWidget {
                         },
                       );
                     } else {
+                      final resetToken = current.resetToken?.trim() ?? '';
+                      if (resetToken.isEmpty) return;
                       Navigator.of(context).pushNamed(
                         AppRoutes.newPassword,
-                        arguments: NewPasswordArgs(
-                          resetToken: current.resetToken ?? '',
-                        ),
+                        arguments: NewPasswordArgs(resetToken: resetToken),
                       );
                     }
                   },

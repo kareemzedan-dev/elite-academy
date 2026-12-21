@@ -34,9 +34,10 @@ abstract class AuthRemoteDataSource {
   Future<OtpVerificationResultEntity> verifyOtp({
     required String email,
     required String code,
+    required String purpose,
   });
 
-  Future<void> resendOtp({required String email});
+  Future<void> resendOtp({required String email, required String purpose});
 
   Future<void> resetPassword({
     required String resetToken,

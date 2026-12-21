@@ -100,6 +100,7 @@
   "file_download_success": "Saved: {}",
   "error_conflict": "This action conflicts with existing data",
   "error_server": "Server error. Please try again later.",
+  "error_ssl_expired": "The site security certificate has expired. Renew the server SSL certificate, then try again.",
   "error_unknown": "Something went wrong. Please try again.",
   "error_retry": "Try again",
   "error_validation": "Please check the highlighted fields",

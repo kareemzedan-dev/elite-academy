@@ -5,7 +5,7 @@ class ResendOtpUseCase {
   ResendOtpUseCase(this._repository);
   final AuthRepository _repository;
 
-  Future<Result<void>> call({required String email}) {
-    return _repository.resendOtp(email: email);
+  Future<Result<void>> call({required String email, required String purpose}) {
+    return _repository.resendOtp(email: email, purpose: purpose);
   }
 }

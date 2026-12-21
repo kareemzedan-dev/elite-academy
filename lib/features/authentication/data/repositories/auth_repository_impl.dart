@@ -149,9 +149,14 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Result<OtpVerificationResultEntity>> verifyOtp({
     required String email,
     required String code,
+    required String purpose,
   }) async {
     try {
-      final result = await _remote.verifyOtp(email: email, code: code);
+      final result = await _remote.verifyOtp(
+        email: email,
+        code: code,
+        purpose: purpose,
+      );
       final token = result.token;
       if (token != null && token.isNotEmpty) {
         await _tokenStorage.saveToken(token);
@@ -166,9 +171,12 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Result<void>> resendOtp({required String email}) async {
+  Future<Result<void>> resendOtp({
+    required String email,
+    required String purpose,
+  }) async {
     try {
-      await _remote.resendOtp(email: email);
+      await _remote.resendOtp(email: email, purpose: purpose);
       return const Success(null);
     } on ApiException catch (e) {
       return Err(e.failure);

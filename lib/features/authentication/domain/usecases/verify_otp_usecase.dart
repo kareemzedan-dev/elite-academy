@@ -9,7 +9,8 @@ class VerifyOtpUseCase {
   Future<Result<OtpVerificationResultEntity>> call({
     required String email,
     required String code,
+    required String purpose,
   }) {
-    return _repository.verifyOtp(email: email, code: code);
+    return _repository.verifyOtp(email: email, code: code, purpose: purpose);
   }
 }

@@ -35,9 +35,10 @@ abstract class AuthRepository {
   Future<Result<OtpVerificationResultEntity>> verifyOtp({
     required String email,
     required String code,
+    required String purpose,
   });
 
-  Future<Result<void>> resendOtp({required String email});
+  Future<Result<void>> resendOtp({required String email, required String purpose});
 
   Future<Result<void>> resetPassword({
     required String resetToken,

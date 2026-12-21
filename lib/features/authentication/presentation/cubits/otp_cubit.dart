@@ -59,7 +59,10 @@ class OtpCubit extends Cubit<OtpState> {
 
   Future<void> resend() async {
     if (!state.canResend) return;
-    final result = await _resendOtpUseCase(email: state.email);
+    final result = await _resendOtpUseCase(
+      email: state.email,
+      purpose: state.flow.purpose,
+    );
     result.fold(
       onFailure: (failure) {
         emit(state.copyWith(status: AuthStatus.error, failure: failure));
@@ -78,6 +81,7 @@ class OtpCubit extends Cubit<OtpState> {
     final result = await _verifyOtpUseCase(
       email: state.email,
       code: state.code,
+      purpose: state.flow.purpose,
     );
 
     final failure = result.failureOrNull;
@@ -88,10 +92,20 @@ class OtpCubit extends Cubit<OtpState> {
 
     final otpResult = result.dataOrNull!;
     if (state.flow != OtpFlow.register) {
+      final resetToken = otpResult.resetToken?.trim() ?? '';
+      if (resetToken.isEmpty) {
+        emit(
+          state.copyWith(
+            status: AuthStatus.error,
+            failure: const ServerFailure(message: 'error_token_expired'),
+          ),
+        );
+        return false;
+      }
       emit(
         state.copyWith(
           status: AuthStatus.success,
-          resetToken: otpResult.resetToken,
+          resetToken: resetToken,
           user: otpResult.user,
           clearFailure: true,
         ),
